@@ -97,9 +97,9 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH _ctx AS (SELECT set_config('app.current_email', $1, true) AS e)\n-- Correlated subquery: the hydrate runs only after _ctx has set the caller's email.\n-- \"FROM _ctx, (hydrate) t\" let the planner run the hydrate first and read an empty context.\nSELECT $2::text as template_name,\n  (SELECT json_agg(row_to_json(t)) FROM ({{ $json.hydrate }}) t WHERE _ctx.e IS NOT NULL) as data \nFROM _ctx",
+        "query": "-- studio.f_hydrate_run is the one hydrate wrapper (task 950): it sets the caller's email, then runs the\n-- hydrate with a CTE _ctx whose c is the page context read once (unused CTEs cost nothing).\nSELECT $2::text AS template_name, studio.f_hydrate_run($1, $3) AS data",
         "options": {
-          "queryReplacement": "={{ [$('Webhook').item.json.body.email ?? '', $json.template_name ?? ''] }}"
+          "queryReplacement": "={{ [$('Webhook').item.json.body.email ?? '', $json.template_name ?? '', $json.hydrate ?? ''] }}"
         }
       },
       "credentials": {
