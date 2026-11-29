@@ -6,6 +6,9 @@ import { callWorkflow } from './n8nClient.js';
 // and ordinary templates cost no extra query.
 const RESTRICTED_TTL_MS = 60000;
 let restricted = { at: 0, names: null };
+// One lookup at a time (task 947): a page's slots all ask at once when the list has expired, and each one
+// used to send its own server-query (five on Ingredient Batches), holding the slots back. They now share it.
+let restrictedInFlight = null;
 
 async function serverQuery(query, params) {
   return callWorkflow('server-query', { query, params, source: 'page-access' });
@@ -13,10 +16,18 @@ async function serverQuery(query, params) {
 
 async function restrictedTemplates() {
   if (restricted.names && Date.now() - restricted.at < RESTRICTED_TTL_MS) return restricted.names;
-  const rows = await serverQuery('SELECT template_name FROM studio.f_restricted_templates()', {});
-  const names = new Set((Array.isArray(rows) ? rows : []).map((r) => r?.template_name).filter(Boolean));
-  restricted = { at: Date.now(), names };
-  return names;
+  if (!restrictedInFlight) {
+    restrictedInFlight = serverQuery('SELECT template_name FROM studio.f_restricted_templates()', {})
+      .then((rows) => {
+        const names = new Set((Array.isArray(rows) ? rows : []).map((r) => r?.template_name).filter(Boolean));
+        restricted = { at: Date.now(), names };
+        return names;
+      })
+      .finally(() => {
+        restrictedInFlight = null;
+      });
+  }
+  return restrictedInFlight;
 }
 
 export async function pageAllowed(email, pageId) {
