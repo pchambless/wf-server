@@ -201,7 +201,7 @@ export const actionEngineCode = `
           elementContext.value = source.value;
         }
         // A page input marked data-action-input="name" is readable by any action as {{name}} (task 938:
-        // the Shopping Trips note box rides along when an ingredient is picked). The event's own element wins.
+        // the Shopping Trips Note box saves the clicked line's note). The event's own element wins.
         document.querySelectorAll('[data-action-input]').forEach((el) => {
           const key = el.dataset.actionInput;
           if (key && !(key in elementContext)) elementContext[key] = el.value ?? '';
