@@ -227,7 +227,8 @@ export const popActionsCode = `
         }
 
         const formData = new FormData(form);
-        const payload = { page_id: parseInt(pageId), mode: "INSERT" };
+        // Quick-adds insert; an edit form says so with data-mode="UPDATE" and carries f_id (task 938).
+        const payload = { page_id: parseInt(pageId), mode: form.dataset.mode || "INSERT" };
 
         for (const [key, value] of formData.entries()) {
           payload[key] = value;
