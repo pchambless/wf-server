@@ -150,6 +150,14 @@
       }
     },
     {
+      "id": "9fe93f9f-2259-4b0a-bf2b-da67f4bda979",
+      "name": "L02a - render here?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        892,
+        96
+      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -172,17 +180,17 @@
           "combinator": "and"
         },
         "options": {}
-      },
-      "id": "9fe93f9f-2259-4b0a-bf2b-da67f4bda979",
-      "name": "L02a - render here?",
+      }
+    },
+    {
+      "id": "a5c9fe57-a25b-4976-9810-cb4b51f2e33f",
+      "name": "L03d - has dropdowns?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        892,
-        96
-      ]
-    },
-    {
+        1332,
+        -104
+      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -205,15 +213,7 @@
           "combinator": "and"
         },
         "options": {}
-      },
-      "id": "a5c9fe57-a25b-4976-9810-cb4b51f2e33f",
-      "name": "L03d - has dropdowns?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1332,
-        -104
-      ]
+      }
     },
     {
       "id": "cfbb1003-511a-45be-8e96-8c793e8ee367",
