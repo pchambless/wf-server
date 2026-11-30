@@ -12,7 +12,6 @@ DECLARE
   v_options_html text;
   v_select_html text;
   v_html text;
-  v_rec record;
 BEGIN
   -- Get template info
   SELECT ht.id, ht.title, ht.hydrate
@@ -48,16 +47,21 @@ BEGIN
   -- opt in via: OR id::text = current_setting('whatsfresh.dd_preserve_id', true)
   PERFORM set_config('whatsfresh.dd_preserve_id', COALESCE(p_current_value::text, ''), true);
 
-  -- Build options HTML by executing the hydrate query
-  v_options_html := '';
-  FOR v_rec IN EXECUTE v_hydrate
-  LOOP
-    v_options_html := v_options_html || '<option value="' || v_rec.value || '"';
-    IF v_rec.value = p_current_value THEN
-      v_options_html := v_options_html || ' selected';
-    END IF;
-    v_options_html := v_options_html || '>' || v_rec.label || '</option>';
-  END LOOP;
+  -- Build options HTML by executing the hydrate query (task 971).
+  -- The template runs inside the same _ctx CTE as studio.f_hydrate_run, so a dropdown can read
+  -- (SELECT c->>'account_id' FROM _ctx) and opt in to tf_ functions (stateless Stage 2).
+  -- The caller (hydrate-guide, styled-html) sets app.current_email in the same statement.
+  -- One dynamic statement, planned per call: the old FOR v_rec loop cached the plan for
+  -- v_rec.label per connection and failed when the next dropdown's label had another type
+  -- (text vs varchar). row_number() OVER () keeps the template's own row order.
+  EXECUTE format(
+    'WITH _ctx AS MATERIALIZED (SELECT whatsfresh.c_context() AS c) '
+    'SELECT string_agg(''<option value="'' || t.value || ''"'' '
+    '                  || CASE WHEN t.value = $1 THEN '' selected'' ELSE '''' END '
+    '                  || ''>'' || t.label || ''</option>'', '''' ORDER BY t.rn) '
+    'FROM (SELECT h.*, row_number() OVER () AS rn FROM (%s) h) t', v_hydrate)
+    INTO v_options_html USING p_current_value;
+  v_options_html := coalesce(v_options_html, '');
 
   -- Build select element with field name for form submission
   v_select_html := '<select id="' || v_comp_name || '" name="' || v_field_name || '">';
