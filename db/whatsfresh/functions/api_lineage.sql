@@ -3,61 +3,8 @@ CREATE OR REPLACE FUNCTION whatsfresh.api_lineage()
  LANGUAGE sql
  STABLE
 AS $function$
-  SELECT l.id,
-		l.account_id,
-		whatsfresh.f_account(l.account_id),
-		l.event_type,
-		trgt.batch_ratio::numeric,
-         l.source_batch_id,
-        src.entity_type_id,
-		src.entity_id,
-         concat(src.entity_type, '.', src.entity_name),
-		src.batch_number,
-        src.batch_qty::numeric,
-		pr.quantity::numeric as srce_recipe_qty,
-		whatsfresh.f_measure(pr.measure_id),
-        (pr.quantity::numeric * trgt.batch_ratio::numeric)::numeric as recipe_theory_qty,
-		src.fsma_lot_code,
-        src.qty_measure::text,
-		src.event_date::text,
-		src.location::text,
-		src.batch_event_key::text,
-		src.brand::text,
-         l.target_batch_id::integer,
-        trgt.entity_type_id,
-		trgt.entity_id,
-         concat(trgt.entity_type, '.',trgt.entity_name)::text,
-		trgt.batch_number,
-        trgt.batch_qty::numeric,
-		trgt.fsma_lot_code,
-         trgt.qty_measure::text,
-		trgt.event_date::text,
-		trgt.location,
-		trgt.batch_event_key::text,
-		trgt.brand::text,
-         l.comments
-  FROM whatsfresh.lineage l
-  JOIN (SELECT * FROM whatsfresh.api_batches()) src
-     ON l.source_batch_id = src.id
-  JOIN (SELECT * FROM whatsfresh.api_batches()) trgt
-    ON l.target_batch_id = trgt.id
-  -- The recipe only decorates a lineage row with the current quantity; it must never decide whether the row
-  -- exists. A recipe row that was deactivated (ingredient swapped out) used to hide every lineage row for that
-  -- (product, ingredient) pair, so trace reports lost historical ingredient lots (task 620). One active recipe
-  -- row at most per lineage row, which also stops duplicate active recipe rows fanning the lineage out.
-  LEFT JOIN LATERAL (
-    SELECT r.quantity, r.measure_id
-      FROM whatsfresh.product_recipes r
-     WHERE r.product_id = trgt.entity_id
-       AND r.ingredient_id = src.entity_id
-       AND r.deleted_at IS NULL
-     ORDER BY r.id
-     LIMIT 1
-  ) pr ON true
-  WHERE l.account_id IN (whatsfresh.c_getval('account_id')::integer, 0)
-  and src.entity_kind = 'Shop'
-  and trgt.entity_kind = 'Prod'
-  ORDER BY l.id DESC;
+  -- The caller's account from the context store (task 959): kept for templates not yet passing it themselves.
+  SELECT * FROM whatsfresh.tf_lineage(whatsfresh.c_getval('account_id')::integer)
 $function$
 ;
 
