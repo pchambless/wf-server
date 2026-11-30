@@ -23,7 +23,7 @@ export function sendSignupEmails({ first_name, last_name, email, company_name, z
       '',
       `Your WhatsFresh account for ${company} is ready. Sign in any time at https://v2.whatsfresh.app/login with the email you registered with.`,
       '',
-      "A few things to know: pricing is $30 a month or $300 a year, and we'll be in touch about billing. If anything is confusing or missing, use the Feedback button in the app. It comes straight to us and we answer it.",
+      "We'll be in touch about billing. If anything is confusing or missing, use the Feedback button in the app. It comes straight to us and we answer it.",
       '',
       'Thanks for trying WhatsFresh.',
       'Paul'
@@ -40,8 +40,10 @@ export function sendSignupEmails({ first_name, last_name, email, company_name, z
     `Zip: ${oneLine(zip_code)}`,
     `Account id: ${account_id}   User id: ${user_id}`,
     '',
-    'Joel: please create a Stripe customer and subscription for this account ($30/month or $300/year). When it exists,',
-    `tell Paul the Stripe customer id so it can be recorded on account ${account_id}.`
+    'Joel: please create a Stripe customer and subscribe this account to the right plan. When it exists,',
+    `tell Paul the Stripe customer id so it can be recorded on account ${account_id}.`,
+    '',
+    'Internal note for Paul and Joel: please do not forward this email to the customer.'
   ].join('\n');
 
   const messages = [
