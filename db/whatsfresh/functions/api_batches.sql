@@ -4,7 +4,7 @@ CREATE OR REPLACE FUNCTION whatsfresh.api_batches()
  STABLE
 AS $function$
   -- The caller's account from the context store (task 956): kept for templates not yet passing it themselves.
-  SELECT * FROM whatsfresh.api_batches_for(whatsfresh.c_getval('account_id')::integer)
+  SELECT * FROM whatsfresh.tf_batches(whatsfresh.c_getval('account_id')::integer)
 $function$
 ;
 
