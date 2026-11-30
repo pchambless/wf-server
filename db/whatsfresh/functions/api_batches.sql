@@ -4,7 +4,8 @@ CREATE OR REPLACE FUNCTION whatsfresh.api_batches()
  STABLE
 AS $function$
   -- The caller's account from the context store (task 956): kept for templates not yet passing it themselves.
-  SELECT * FROM whatsfresh.tf_batches(whatsfresh.c_getval('account_id')::integer)
+  -- Newest first, as before tf_batches dropped its ORDER BY (task 959).
+  SELECT * FROM whatsfresh.tf_batches(whatsfresh.c_getval('account_id')::integer) ORDER BY event_date DESC
 $function$
 ;
 
