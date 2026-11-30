@@ -4,7 +4,13 @@ import { sendSignupEmails } from '../utils/signupEmails.js';
 import { normalizeEmail, isPlainEmail } from '../utils/emailCheck.js';
 
 export async function handleRegister(req, res) {
-  const { first_name, last_name, password, confirm_password, company_name, zip_code, description, street_address, city, state_code, url } = req.body;
+  // Typed fields are saved trimmed: stray spaces ended up in names and account names (Bupe, 2026-11-30).
+  // Trimming first also makes a field of only spaces count as missing. Passwords are left exactly as typed.
+  const clean = (v) => (typeof v === 'string' ? v.trim() : v);
+  const { password, confirm_password } = req.body;
+  const [first_name, last_name, company_name, zip_code, description, street_address, city, state_code, url] =
+    ['first_name', 'last_name', 'company_name', 'zip_code', 'description', 'street_address', 'city', 'state_code', 'url']
+      .map((k) => clean(req.body[k]));
   const email = normalizeEmail(req.body.email);
 
   logger.info('[api] Request', {
