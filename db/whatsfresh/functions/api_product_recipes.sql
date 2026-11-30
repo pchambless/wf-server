@@ -3,29 +3,11 @@ CREATE OR REPLACE FUNCTION whatsfresh.api_product_recipes()
  LANGUAGE sql
  STABLE
 AS $function$
-  SELECT a.id,
-         b.account_id,
-         a.product_id,
-         concat(b.name,' (',whatsfresh.f_product_type(b.product_type_id),')'),
-         a.ingredient_id,
-         case when a.ingredient_id is null then
-         		'No Ingredients'
-         else
-         		whatsfresh.f_ingredient(a.ingredient_id)
-         end,
-         concat(a.quantity, ' ', whatsfresh.f_measure(a.measure_id)),
-         a.measure_id,
-         whatsfresh.f_measure(a.measure_id) as measure,
-         a.ingredient_order,
-         a.quantity,
-         a.comments
-  FROM whatsfresh.api_products()  b
-  left join whatsfresh.product_recipes a
-  ON  b.id = a.product_id
-  WHERE b.id = whatsfresh.c_getval('product_id')::integer
-    AND b.account_id IN (whatsfresh.c_getval('account_id')::integer, 0)
-    AND (a.deleted_at is null OR a.id = whatsfresh.c_getval('recipe_id')::int)
-order by a.ingredient_order;
+  -- The caller's account, product and selected recipe row from the context store; body in tf_product_recipes
+  -- (task 976). Kept for callers not yet passing them themselves; old order, with ties now by ingredient name.
+  SELECT * FROM whatsfresh.tf_product_recipes(whatsfresh.c_getval('account_id')::integer,
+                                              whatsfresh.c_getval('product_id')::integer,
+                                              whatsfresh.c_getval('recipe_id')::integer)
+  ORDER BY ingredient_order, ingredient
 $function$
 ;
-
