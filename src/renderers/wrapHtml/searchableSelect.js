@@ -134,8 +134,21 @@ export const searchableSelectCode = `
               const sig = signature(sel);
               if (sig !== sel.tomselect.__sig) {   // ignore Tom Select reordering its own options
                 sel.tomselect.__sig = sig;
-                sel.tomselect.clearOptions();
-                sel.tomselect.sync();
+                // Rebuild the list from the native options, all of them, in their order. The library's
+                // clearOptions() + sync() kept the previously selected option (a Canned ingredient stayed in
+                // the Fruit list) and sync() skips the blank, which then went missing or sorted below the
+                // first real option. Each option stays linked to its native <option> ($option) so setValue
+                // does not add a duplicate one.
+                const ts = sel.tomselect;
+                const want = sel.value;
+                const vf = ts.settings.valueField;
+                const lf = ts.settings.labelField;
+                ts.clearOptions(() => false);
+                Array.from(sel.options).forEach((o, i) => {
+                  ts.addOption({ [vf]: o.value, [lf]: o.text, disabled: o.disabled, $option: o, $order: i + 1 });
+                });
+                ts.setValue(want, true);
+                ts.lastQuery = null;
               }
             }
           }
