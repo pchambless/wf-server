@@ -3,28 +3,10 @@ CREATE OR REPLACE FUNCTION whatsfresh.api_product_batch_tasks()
  LANGUAGE sql
  STABLE
 AS $function$
-  SELECT
-  pbt.id,
-  t.product_type_id,
-  b.id as batch_id,
-  b.batch_number,
-  t.id as task_id,
-  t.name as task,
-  t.ordr,
-  pbt.comments,
-  pbt.workers,
-  pbt.measure_value
-FROM whatsfresh.batches b
-JOIN whatsfresh.entities e ON e.id = b.entity_id AND e.entity_kind = b.entity_kind
-JOIN whatsfresh.tasks t ON t.product_type_id = e.entity_type_id
-LEFT JOIN whatsfresh.product_batch_tasks pbt
-  ON pbt.task_id = t.id
-  AND pbt.batch_id = b.id
-  AND pbt.deleted_at IS NULL
-WHERE b.id = whatsfresh.c_getval('product_batch_id')::integer
-  AND b.entity_kind = 'Prod'
-  AND (t.deleted_at IS NULL OR pbt.id IS NOT NULL)
-ORDER BY t.ordr;
+  -- The caller's account and selected product batch from the context store; body in tf_product_batch_tasks
+  -- (task 977). Kept for callers not yet passing them themselves; old order, ties by task id.
+  SELECT * FROM whatsfresh.tf_product_batch_tasks(whatsfresh.c_getval('account_id')::integer,
+                                                  whatsfresh.c_getval('product_batch_id')::integer)
+  ORDER BY ordr, task_id
 $function$
 ;
-
