@@ -3,26 +3,8 @@ CREATE OR REPLACE FUNCTION whatsfresh.api_ingredients()
  LANGUAGE sql
  STABLE
 AS $function$
-  SELECT id,
-         account_id,
-         whatsfresh.f_account(account_id) as account,
-         name,
-         entity_type_id AS ingredient_type_id,
-         whatsfresh.f_ingredient_type(id) as ingredient_type,
-         description,
-         code,
-         grams_per_ounce,
-         default_measure_id, whatsfresh.f_measure(default_measure_id),
-         default_location_id, whatsfresh.f_location(default_location_id)
-  FROM whatsfresh.entities
-  WHERE entity_kind = 'Shop'
-    AND (deleted_at IS NULL
-         OR id = whatsfresh.c_getval('ingredient_id')::int
-         OR id::text = current_setting('whatsfresh.dd_preserve_id', true))
-    AND account_id IN (whatsfresh.c_getval('account_id')::integer, 0)
-    AND (whatsfresh.c_getval('ingredient_type_id') IS NULL
-       OR entity_type_id = whatsfresh.c_getval('ingredient_type_id')::int)
-  ORDER BY id;
+  -- Context-store values passed to the stateless body (task 979). Kept for callers not yet passing them; old order.
+  SELECT * FROM whatsfresh.tf_ingredients(whatsfresh.c_getval('account_id')::integer, whatsfresh.c_getval('ingredient_id')::integer, whatsfresh.c_getval('ingredient_type_id')::integer)
+  ORDER BY id
 $function$
 ;
-
