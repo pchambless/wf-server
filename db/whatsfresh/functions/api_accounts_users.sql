@@ -3,23 +3,8 @@ CREATE OR REPLACE FUNCTION whatsfresh.api_accounts_users()
  LANGUAGE sql
  STABLE
 AS $function$
-  SELECT a.id,
-         a.account_id,
-         whatsfresh.f_account(a.account_id) as account,
-         a.user_id,
-         whatsfresh.f_user_name(a.user_id)::text,
-         b.email::text,
-         a.is_owner,
-         b.role
-  FROM whatsfresh.accounts_users a
-  JOIN whatsfresh.users b 
-  ON a.user_id = b.id
-  join whatsfresh.accounts c
-  on c.id = a.account_id
-  WHERE  c.deleted_at is null
-     and (a.deleted_at is null
-    AND account_id IN (whatsfresh.c_getval('account_id')::integer, 0))
-  ORDER BY id;
+  -- Context-store values passed to the stateless body (task 979). Kept for callers not yet passing them; old order.
+  SELECT * FROM whatsfresh.tf_accounts_users(whatsfresh.c_getval('account_id')::integer)
+  ORDER BY id
 $function$
 ;
-
