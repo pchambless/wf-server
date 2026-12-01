@@ -3,16 +3,12 @@ CREATE OR REPLACE FUNCTION whatsfresh.api_tasks()
  LANGUAGE sql
  STABLE
 AS $function$
-  SELECT id, account_id,
-         whatsfresh.f_account(account_id) as account,
-         name, ordr, product_type_id,
-         whatsfresh.f_product_type(product_type_id) as product_type,
-         description
-  FROM whatsfresh.tasks
-  WHERE deleted_at IS NULL
-    AND account_id IN (whatsfresh.c_getval('account_id')::integer, 0)
-    AND product_type_id = whatsfresh.c_getval('product_type_id')::int
-  ORDER BY ordr;
+  -- Context-store values passed to the stateless body (task 984). Kept for callers not yet passing them; old order.
+  -- Old behaviour kept: no product line in context = no rows.
+  SELECT id, account_id, account, name, ordr, product_type_id, product_type, description
+  FROM whatsfresh.tf_tasks(whatsfresh.c_getval('account_id')::integer, NULL, whatsfresh.c_getval('product_type_id')::int)
+  WHERE whatsfresh.c_getval('product_type_id') IS NOT NULL
+    AND deleted_at IS NULL
+  ORDER BY ordr
 $function$
 ;
-

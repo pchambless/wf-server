@@ -3,14 +3,9 @@ CREATE OR REPLACE FUNCTION whatsfresh.api_workers()
  LANGUAGE sql
  STABLE
 AS $function$
-  SELECT id,
-           account_id,
-           whatsfresh.f_account(account_id) as account,
-           name
-  FROM whatsfresh.workers
-  WHERE deleted_at IS NULL
-  AND account_id IN (whatsfresh.c_getval('account_id')::integer, 0)
-  ORDER BY id;
+  -- Context-store values passed to the stateless body (task 984). Kept for callers not yet passing them; old order.
+  SELECT id, account_id, account, name
+  FROM whatsfresh.tf_workers(whatsfresh.c_getval('account_id')::integer, NULL)
+  ORDER BY id
 $function$
 ;
-
