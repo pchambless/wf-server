@@ -5,7 +5,7 @@ CREATE OR REPLACE FUNCTION whatsfresh.tf_product_types(p_account_id integer, p_p
 AS $function$
   -- Product lines of one account plus the shared account 0 (task 975, stateless Stage 2; body was api_product_types).
   -- p_product_type_id = the selected line, kept even when soft-deleted. dd_preserve_id is set per call by
-  -- studio.api_select_form for the dropdown's current value. No ORDER BY: callers order their own rows.
+  -- the dropdown builder for the dropdown's current value. No ORDER BY: callers order their own rows.
   --   FROM (SELECT pt.* FROM _ctx, whatsfresh.tf_product_types((_ctx.c->>'account_id')::int, nullif(_ctx.c->>'product_type_id', '')::int) pt) a
   SELECT et.id, et.account_id,
          whatsfresh.f_account(et.account_id) as account,
