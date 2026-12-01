@@ -3,25 +3,11 @@ CREATE OR REPLACE FUNCTION whatsfresh.api_products()
  LANGUAGE sql
  STABLE
 AS $function$
-  SELECT id, account_id,
-         whatsfresh.f_account(account_id) as account,
-         name, code, entity_type_id AS product_type_id,
-         whatsfresh.f_product_type(id) as product_type,
-         description, recipe_quantity,
-         concat(recipe_quantity,' ',whatsfresh.f_measure(default_measure_id)::text)::text,
-         default_measure_id, whatsfresh.f_measure(default_measure_id)::text,
-         best_by_days,
-         default_location_id, whatsfresh.f_location(default_location_id)::text,
-         upc_item_reference, upc_check_digit
-  FROM whatsfresh.entities
-  WHERE entity_kind = 'Prod'
-    AND (deleted_at IS NULL
-         OR id = whatsfresh.c_getval('product_id')::int
-         OR id::text = current_setting('whatsfresh.dd_preserve_id', true))
-    AND account_id IN (whatsfresh.c_getval('account_id')::integer, 0)
-    AND (whatsfresh.c_getval('product_type_id') IS NULL
-       OR entity_type_id = whatsfresh.c_getval('product_type_id')::int)
-  ORDER BY id;
+  -- The caller's account, product and product line from the context store; body in tf_products (task 978).
+  -- Kept for callers not yet passing them themselves; old order kept.
+  SELECT * FROM whatsfresh.tf_products(whatsfresh.c_getval('account_id')::integer,
+                                       whatsfresh.c_getval('product_id')::integer,
+                                       whatsfresh.c_getval('product_type_id')::integer)
+  ORDER BY id
 $function$
 ;
-
