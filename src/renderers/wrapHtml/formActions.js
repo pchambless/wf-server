@@ -24,6 +24,30 @@ export const formActionsCode = `
         const first = form.querySelector("[data-clear-after-save] select, [data-clear-after-save] input");
         if (first) first.focus();
       };
+      // A dropdown inside a stay-open form (data-dropdown-slot="X") is a plain <select> with no htmx of its own,
+      // so refreshComponents cannot reach it. When X is named in data-refresh-after-save, re-hydrate the
+      // template and swap in its options, keeping the current pick if it is still there (task 1002:
+      // the shipments form's batch list shows "N of M shipped", which a save changes).
+      window.__refreshFormDropdowns = async (form, names) => {
+        for (const name of names) {
+          const slot = form.querySelector('[data-dropdown-slot="' + name + '"]');
+          const sel = slot && slot.querySelector("select");
+          if (!sel || sel.tomselect) continue;
+          const response = await fetch("/api/hydrate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ template_name: name })
+          });
+          if (!response.ok) continue;
+          const temp = document.createElement("div");
+          temp.innerHTML = await response.text();
+          const fresh = temp.querySelector("select");
+          if (!fresh) continue;
+          const keep = sel.value;
+          sel.innerHTML = fresh.innerHTML;
+          sel.value = [...sel.options].some((o) => o.value === keep) ? keep : "";
+        }
+      };
       // --- Inline Form Submit Handler ---
       document.addEventListener("submit", async (e) => {
         const form = e.target;
@@ -65,7 +89,10 @@ export const formActionsCode = `
               const noun = form.dataset.formNoun;
               if (titleEl && noun && typeof setFormTitle === "function") setFormTitle(titleEl, "INSERT", noun);
               const extra = (form.dataset.refreshAfterSave || "").split(",").map((x) => x.trim()).filter(Boolean);
-              if (extra.length) refreshComponents(extra);
+              if (extra.length) {
+                refreshComponents(extra);
+                window.__refreshFormDropdowns(form, extra);
+              }
               return;
             }
             if (panel) panel.classList.add("hidden");
