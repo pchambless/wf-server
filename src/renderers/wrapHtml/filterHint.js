@@ -32,7 +32,8 @@ export const filterHintCode = `
           const bar = document.querySelector('.dropdown-container');
           if (!bar) return;
 
-          const selects = Array.from(bar.querySelectorAll('select'));
+          // A date input in the bar counts too (task 1002: Shipments' Ship date); blank means not chosen yet.
+          const selects = Array.from(bar.querySelectorAll('select, input[type=date]'));
           if (selects.length === 0) return;
 
           const missing = selects.filter(s => !s.value).map(filterHint.label);
