@@ -75,6 +75,7 @@ export const filterHintCode = `
       // re-evaluate after every htmx settle as well as on user changes.
       document.addEventListener('DOMContentLoaded', filterHint.update);
       document.addEventListener('htmx:afterSettle', filterHint.update);
+      document.addEventListener('dropdown-refreshed', filterHint.update);
       document.addEventListener('change', (e) => {
         if (e.target instanceof Element && e.target.closest('.dropdown-container')) filterHint.update();
       });

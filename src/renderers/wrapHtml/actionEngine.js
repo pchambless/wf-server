@@ -45,6 +45,9 @@ export const actionEngineCode = `
           if (newSelect) {
             existingSelect.innerHTML = newSelect.innerHTML;
             if (window.htmx) window.htmx.process(target);
+            // No htmx swap happened, so htmx:afterSettle never fires: tell listeners (the select-first hint)
+            // the options and the picked value changed (task 1002: Shipments' Ship date list).
+            target.dispatchEvent(new CustomEvent('dropdown-refreshed', { bubbles: true }));
             return;
           }
         }
