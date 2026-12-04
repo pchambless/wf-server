@@ -4,6 +4,7 @@ import { gridActionsCode } from './gridActions.js';
 import { selectActionsCode } from './selectActions.js';
 import { formActionsCode } from './formActions.js';
 import { reportActionsCode } from './reportActions.js';
+import { shipmentsImportCode } from './shipmentsImport.js';
 import { popActionsCode } from './popActions.js';
 import { workerPickerCode } from './workerPicker.js';
 import { formHydrationCode } from './formHydration.js';
@@ -59,6 +60,7 @@ export function wrapHtml(title, body) {
       ${selectActionsCode}
       ${formActionsCode}
       ${reportActionsCode}
+      ${shipmentsImportCode}
       ${popActionsCode}
       ${workerPickerCode}
       ${filterHintCode}

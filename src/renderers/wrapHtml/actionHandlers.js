@@ -145,6 +145,12 @@ export const actionHandlersCode = `
           return 'handled';
         }
 
+        // --- open_shipments_import (task 1001: Import shipments panel, shipmentsImport.js) ---
+        if (resolvedAction.action === 'open_shipments_import') {
+          if (window.shipmentsImport) window.shipmentsImport.open();
+          return 'handled';
+        }
+
         // --- open_report ---
         if (resolvedAction.action === 'open_report') {
           const templates = resolvedAction.templates || [];
@@ -274,7 +280,7 @@ export const actionHandlersCode = `
         }
 
         // --- server action (default: POST to /api/actions) ---
-        if (resolvedAction.targets || (resolvedAction.action && !['open_modal', 'show_element', 'open_report', 'row_delete', 'dml_direct', 'conditional_setvals', 'prompt_post'].includes(resolvedAction.action))) {
+        if (resolvedAction.targets || (resolvedAction.action && !['open_modal', 'show_element', 'open_report', 'open_shipments_import', 'row_delete', 'dml_direct', 'conditional_setvals', 'prompt_post'].includes(resolvedAction.action))) {
           const response = await fetch('/api/actions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
