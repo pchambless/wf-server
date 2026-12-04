@@ -96,6 +96,11 @@ export const reportActionsCode = `
         close: () => {
           const modal = document.getElementById('report_modal');
           if (modal) modal.classList.add('hidden');
+          // Empty the body: a report brings its own <style> (global rules such as .full { width: 100% }), and left
+          // in the page it restyles the page behind (task 1002: Tom Select's "full" wrapper stretched and pushed
+          // the Shipments bar's + button out of place).
+          const body = document.getElementById('report_modal_body');
+          if (body) body.innerHTML = '';
           document.body.style.overflow = '';
         }
       };
