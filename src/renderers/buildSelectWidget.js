@@ -29,7 +29,7 @@ export function buildSelectWidget(component, slotAttrs = {}) {
     `data-template-name="${escapeHtmlAttr(template_name)}"`,
     `data-widget="select"`,
     `hx-post="/api/hydrate"`,
-    `hx-trigger="load"`,
+    `hx-trigger="load, refresh-component"`,
     `hx-vals='${JSON.stringify(hxVals)}'`,
     `hx-swap="innerHTML"`
   ];
