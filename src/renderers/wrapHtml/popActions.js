@@ -30,7 +30,7 @@ export const popActionsCode = `
         _dropdownSlot: null,
         _refreshTargets: null,
 
-        open: async (templateName, dropdownSlot, refreshTargets, customTitle) => {
+        open: async (templateName, dropdownSlot, refreshTargets, customTitle, prefill) => {
           const scaffold = await ensurePopModalScaffold();
           const container = scaffold.container;
           const modal = scaffold.modal;
@@ -61,6 +61,16 @@ export const popActionsCode = `
           const form = container.querySelector("form");
           if (form) {
             form.id = "pop_form_element";
+            // Pre-fill from the + button's data-pop-vals (task 1005: a location added from the customer list is
+            // ticked as a customer). A checkbox takes true/false; its hidden "false" twin is left alone.
+            if (prefill && typeof prefill === "object") {
+              for (const [name, val] of Object.entries(prefill)) {
+                const els = Array.from(form.querySelectorAll('[name="' + CSS.escape(name) + '"]'));
+                const box = els.find((el) => el.type === "checkbox");
+                if (box) box.checked = val === true || val === "true";
+                else els.forEach((el) => { el.value = val == null ? "" : String(val); });
+              }
+            }
           }
 
           const entityName = templateName.replace(/_form$/, "").replace(/_/g, " ");
@@ -294,8 +304,14 @@ export const popActionsCode = `
 
         if (!formTemplate) return;
 
+        let prefill = null;
+        if (btn.dataset.popVals) {
+          try { prefill = JSON.parse(btn.dataset.popVals); }
+          catch (err) { console.warn("dd-add-btn: data-pop-vals is not JSON", btn.dataset.popVals); }
+        }
+
         window.__popPageId = popPageId;
-        popModal.open(formTemplate, dropdownSlot);
+        popModal.open(formTemplate, dropdownSlot, null, null, prefill);
       });
 
       // --- Best By Date auto-calc on Batch Date change ---
