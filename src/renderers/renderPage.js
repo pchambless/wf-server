@@ -159,13 +159,9 @@ export async function renderPage(req, res, next) {
       template_name: 'wf_appbar',
       slot_name: 'appbar',
       page_id: pageInfo.pageID,
-      page_title: pageInfo.pageTitle,
-      actions: {
-        click: [
-          { action: 'logout' },
-          { action: 'redirect', payload: { url: '/login' } }
-        ]
-      }
+      page_title: pageInfo.pageTitle
+      // No actions here: Log Out's actions sit on its own button (page-chrome). On this wrapper, a click on any
+      // empty appbar space logged the user out (task 1019).
     });
   } catch (e) {
     return res.status(500).send('Failed to fetch page structure');
