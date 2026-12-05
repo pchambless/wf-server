@@ -14,6 +14,7 @@ import { calcFieldsCode } from './calcFields.js';
 import { saveGateCode } from './saveGate.js';
 import { dataFillCode } from './dataFill.js';
 import { fieldBadgesCode } from './fieldBadges.js';
+import { requiredIfPastCode } from './requiredIfPast.js';
 import { workbookActionsCode } from './workbookActions.js';
 
 // Type-to-filter dropdowns (task 615). Kill switch: WF_SEARCHABLE_SELECT=off drops the library
@@ -67,6 +68,7 @@ export function wrapHtml(title, body) {
       ${filterHintCode}
       ${calcFieldsCode}
       ${saveGateCode}
+      ${requiredIfPastCode}
       ${dataFillCode}
       ${fieldBadgesCode}
       ${workbookActionsCode}
