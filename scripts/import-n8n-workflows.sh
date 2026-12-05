@@ -169,7 +169,11 @@ fi
 IMPORTED=0
 FAILED=0
 
-for WF_NAME in $NEEDED; do
+# One workflow name per line: names can hold spaces ("stripe-events (billing POC, dev only)" was split
+# into five names and failed Release 50, task 1009). Read from fd 3 so nothing in the loop body that
+# reads stdin (curl, jq) can consume the list.
+while IFS= read -r WF_NAME <&3; do
+  [ -z "$WF_NAME" ] && continue
   WF_FILE="$WORKFLOWS_DIR/${WF_NAME}.json"
   if [ ! -f "$WF_FILE" ]; then
     echo "[import] FAIL: $WF_NAME - no $WF_FILE. Run export-n8n-workflows.sh and commit first."
@@ -266,7 +270,7 @@ for WF_NAME in $NEEDED; do
 
   echo "[import] $ACTION: $WF_NAME -> $TGT_ID (active=$SRC_ACTIVE)"
   IMPORTED=$((IMPORTED+1))
-done
+done 3<<< "$NEEDED"
 
 echo ""
 echo "[import] Done. Imported: $IMPORTED, Failed: $FAILED"
