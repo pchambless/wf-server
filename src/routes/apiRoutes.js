@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { handleLogin } from '../controllers/loginHandler.js';
 import { handleGoogleLogin } from '../controllers/googleLoginHandler.js';
 import { handleRegister } from '../controllers/registerHandler.js';
@@ -13,10 +14,19 @@ import whatsNewRoutes from './whatsNewRoutes.js';
 
 const router = Router();
 
-router.post('/auth/login', handleLogin);
-router.post('/auth/google', handleGoogleLogin);
-router.post('/auth/register', handleRegister);
-router.post('/auth/change-password', handleChangePassword);
+// Task 1025: password guessing and sign-up spam get 20 tries per IP per 15 min, apart from the general limit in app.js.
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' }
+});
+
+router.post('/auth/login', authLimiter, handleLogin);
+router.post('/auth/google', authLimiter, handleGoogleLogin);
+router.post('/auth/register', authLimiter, handleRegister);
+router.post('/auth/change-password', authLimiter, handleChangePassword);
 router.post('/admin/reset-password', handleAdminResetPassword);
 router.use(hydrateRoutes);
 router.use(actionRoutes);

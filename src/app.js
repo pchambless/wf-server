@@ -35,7 +35,12 @@ app.use(helmet({
   crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
 }));
-app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 500 }));
+// Static files (icons, vendor JS/CSS) are served ahead of the rate limiter: they are cheap, and counting them used a third
+// of the budget. Task 1025: 500 per 15 min ran out while a maker worked through the Data Check (one fix = open the record,
+// save, refresh, back = 15-20 requests). 3000 per 15 min (about 3 a second) still stops a runaway script; sign-in has its
+// own tight limit (authLimiter in routes/apiRoutes.js).
+app.use(express.static(path.join(__dirname, '..', 'public')));
+app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 3000 }));
 
 app.use(morgan('dev', {
   skip: (req) => req.path === '/favicon.ico' || req.path === '/health'
@@ -72,8 +77,6 @@ app.use(session({
 app.get('/', (req, res) => {
   res.redirect(302, process.env.MARKETING_URL || 'https://v2-market.whatsfresh.app');
 });
-
-app.use(express.static(path.join(__dirname, '..', 'public')));
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
