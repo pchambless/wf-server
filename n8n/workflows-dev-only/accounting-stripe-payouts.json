@@ -1,0 +1,233 @@
+{
+  "name": "accounting-stripe-payouts (dev only)",
+  "nodes": [
+    {
+      "name": "Daily 6am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Since",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "V5lXvMgDf3cob0Bs",
+          "name": "Postgres Dev2"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT extract(epoch FROM COALESCE(max(arrival_on) - 7, date '2026-01-01'))::bigint AS since FROM accounting.stripe_payouts",
+        "options": {}
+      }
+    },
+    {
+      "name": "Get payouts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "stripeApi": {
+          "id": "bhLtSZzUpeon8V8C",
+          "name": "Stripe read (accounting)"
+        }
+      },
+      "parameters": {
+        "url": "https://api.stripe.com/v1/payouts",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "stripeApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "arrival_date[gte]",
+              "value": "={{ $json.since }}"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Split payouts",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "fieldToSplitOut": "data",
+        "options": {}
+      }
+    },
+    {
+      "name": "Get payout lines",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "stripeApi": {
+          "id": "bhLtSZzUpeon8V8C",
+          "name": "Stripe read (accounting)"
+        }
+      },
+      "parameters": {
+        "url": "https://api.stripe.com/v1/balance_transactions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "stripeApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "payout",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            },
+            {
+              "name": "expand[]",
+              "value": "data.source"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Build payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Pair each payout with its balance transactions (same order as Split Out),\n// keep only the fields accounting.f_stripe_load reads, send as one JSON string.\nconst payouts = $('Split payouts').all();\nconst lines = $('Get payout lines').all();\nconst slim = payouts.map((p, i) => ({\n  id: p.json.id, arrival_date: p.json.arrival_date, amount: p.json.amount, status: p.json.status,\n  lines: (lines[i].json.data || []).map(l => ({\n    id: l.id, type: l.type, description: l.description, amount: l.amount, fee: l.fee,\n    net: l.net, created: l.created,\n    source: (l.source && typeof l.source === 'object')\n      ? { id: l.source.id, customer: l.source.customer } : l.source,\n  })),\n}));\nreturn [{ json: { payouts: JSON.stringify(slim), count: slim.length } }];"
+      }
+    },
+    {
+      "name": "Load into accounting",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1320,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "V5lXvMgDf3cob0Bs",
+          "name": "Postgres Dev2"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM accounting.f_stripe_load($1::jsonb)",
+        "options": {
+          "queryReplacement": "={{ [$json.payouts] }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 6am": {
+      "main": [
+        [
+          {
+            "node": "Since",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Since": {
+      "main": [
+        [
+          {
+            "node": "Get payouts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get payouts": {
+      "main": [
+        [
+          {
+            "node": "Split payouts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split payouts": {
+      "main": [
+        [
+          {
+            "node": "Get payout lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get payout lines": {
+      "main": [
+        [
+          {
+            "node": "Build payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build payload": {
+      "main": [
+        [
+          {
+            "node": "Load into accounting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

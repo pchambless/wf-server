@@ -11,3 +11,7 @@ logs/
 !scripts/deploy-lib/sql/*.sql
 !scripts/mirror/*.sql
 wf-V2.code-workspace
+
+# .agents: only the entry README is tracked; plans and runbooks stay local
+/.agents/*
+!/.agents/README.md
