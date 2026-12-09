@@ -20,3 +20,4 @@ AS $function$
     AND (p_ingredient_type_id IS NULL OR entity_type_id = p_ingredient_type_id)
 $function$
 ;
+

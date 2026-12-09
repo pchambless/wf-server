@@ -15,3 +15,4 @@ AS $function$
     AND a.account_id IN (p_account_id, 0)
 $function$
 ;
+

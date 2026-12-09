@@ -1,4 +1,4 @@
-CREATE OR REPLACE FUNCTION whatsfresh.api_user_activity(p_user_id integer, p_days integer DEFAULT 7)
+CREATE OR REPLACE FUNCTION whatsfresh.api_user_activity(p_user_id integer, p_days integer DEFAULT 14)
  RETURNS TABLE(account_id integer, account text, created bigint, edited bigint, deleted bigint, batches bigint, last_activity text)
  LANGUAGE sql
  STABLE

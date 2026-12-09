@@ -32,3 +32,4 @@ AS $function$
     AND (t.deleted_at IS NULL OR pbt.id IS NOT NULL)
 $function$
 ;
+

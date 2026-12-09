@@ -19,3 +19,4 @@ AS $function$
     AND (p_product_type_id IS NULL OR product_type_id = p_product_type_id)
 $function$
 ;
+

@@ -40,3 +40,4 @@ AS $function$
   LEFT JOIN whatsfresh.measures m ON m.id = b.measure_id
 $function$
 ;
+
