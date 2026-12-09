@@ -83,4 +83,117 @@ export const gridActionsCode = `
       });
 
       document.addEventListener('click', handleGridRowSelection);
+
+      // Header-click sort for every .page-grid (task 1039, feedback #34).
+      // Click a header: ascending; click again: descending. Blanks go last.
+      // The choice is kept per grid (data-template-name) and put back when
+      // the grid is refreshed, e.g. after ticking Active.
+      const gridSortState = new Map();
+      const gridSortKey = (grid) =>
+        grid.closest('[data-template-name]')?.dataset.templateName
+        || Array.from(grid.querySelectorAll('thead th')).map(th => th.textContent.trim()).join('|');
+
+      const gridIsSortable = (grid) => {
+        const body = grid?.querySelector('table')?.tBodies?.[0];
+        return !!body && !body.querySelector('tr.group-hdr');
+      };
+
+      const gridCellValue = (row, idx) => {
+        const cell = row.cells[idx];
+        if (!cell) return { empty: true };
+        const box = cell.querySelector('input[type="checkbox"]');
+        if (box) return { num: box.checked ? 1 : 0, text: '' };
+        const text = (cell.textContent || '').trim();
+        if (text === '') return { empty: true };
+        let m = text.match(/^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})/);
+        if (m) return { num: Date.UTC(+m[1], m[2] - 1, +m[3]), text };
+        m = text.match(/^([0-9]{1,2})[/]([0-9]{1,2})[/]([0-9]{2,4})$/);
+        if (m) {
+          let y = +m[3];
+          if (y < 100) y += 2000;
+          return { num: Date.UTC(y, m[1] - 1, +m[2]), text };
+        }
+        if (/^-?[0-9][0-9,]*([.][0-9]+)?( |$)/.test(text)) {
+          return { num: parseFloat(text.replace(/,/g, '')), text };
+        }
+        return { text };
+      };
+
+      const gridCompare = (a, b) => {
+        if (a.num !== undefined && b.num !== undefined && a.num !== b.num) return a.num - b.num;
+        return (a.text || '').localeCompare(b.text || '', undefined, { numeric: true, sensitivity: 'base' });
+      };
+
+      const applyGridSort = (grid, idx, dir) => {
+        if (!gridIsSortable(grid)) return;
+        const table = grid.querySelector('table');
+        const body = table.tBodies[0];
+        const keyed = Array.from(body.rows).map(row => ({ row, v: gridCellValue(row, idx) }));
+        keyed.sort((x, y) => {
+          if (x.v.empty || y.v.empty) return (x.v.empty ? 1 : 0) - (y.v.empty ? 1 : 0);
+          return dir === 'desc' ? gridCompare(y.v, x.v) : gridCompare(x.v, y.v);
+        });
+        const frag = document.createDocumentFragment();
+        keyed.forEach(k => frag.appendChild(k.row));
+        body.appendChild(frag);
+        table.querySelectorAll('thead th').forEach((th, i) => {
+          th.classList.remove('sort-asc', 'sort-desc');
+          th.removeAttribute('aria-sort');
+          if (i === idx) {
+            th.classList.add(dir === 'desc' ? 'sort-desc' : 'sort-asc');
+            th.setAttribute('aria-sort', dir === 'desc' ? 'descending' : 'ascending');
+          }
+        });
+      };
+
+      const prepareGrids = (root) => {
+        const grids = root.matches?.('.page-grid')
+          ? [root]
+          : Array.from(root.querySelectorAll?.('.page-grid') || []);
+        for (const grid of grids) {
+          if (!gridIsSortable(grid)) continue;
+          grid.querySelectorAll('thead th').forEach(th => th.classList.add('sortable'));
+          const saved = gridSortState.get(gridSortKey(grid));
+          if (saved) applyGridSort(grid, saved.idx, saved.dir);
+        }
+      };
+
+      document.addEventListener('click', (event) => {
+        const th = event.target instanceof Element ? event.target.closest('.page-grid thead th') : null;
+        if (!th || event.target.closest('input, select, button, a')) return;
+        const grid = th.closest('.page-grid');
+        if (!gridIsSortable(grid)) return;
+        const idx = th.cellIndex;
+        const key = gridSortKey(grid);
+        const prev = gridSortState.get(key);
+        const dir = prev && prev.idx === idx && prev.dir === 'asc' ? 'desc' : 'asc';
+        gridSortState.set(key, { idx, dir });
+        applyGridSort(grid, idx, dir);
+      });
+
+      // Grids are re-rendered by htmx and applySwap: mark the new headers and
+      // put the saved sort back. Rows moved by the sort itself are TRs, so
+      // they are skipped here and cannot loop.
+      new MutationObserver((mutations) => {
+        for (const mu of mutations) {
+          for (const node of mu.addedNodes) {
+            if (node.nodeType !== 1 || node.tagName === 'TR') continue;
+            prepareGrids(node.closest?.('.page-grid') || node);
+          }
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true });
+
+      const gridSortStyle = document.createElement('style');
+      gridSortStyle.textContent =
+        '.page-grid thead th.sortable { cursor: pointer; user-select: none; }'
+        + '.page-grid thead th.sortable:hover { text-decoration: underline; }'
+        + '.page-grid thead th.sort-asc::after { content: " \\\\25B2"; font-size: 0.7em; }'
+        + '.page-grid thead th.sort-desc::after { content: " \\\\25BC"; font-size: 0.7em; }';
+      document.head.appendChild(gridSortStyle);
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => prepareGrids(document));
+      } else {
+        prepareGrids(document);
+      }
 `;
