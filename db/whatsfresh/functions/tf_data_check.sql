@@ -100,6 +100,14 @@ WITH win AS (
                       WHERE r.ingredient_id = e.id AND r.deleted_at IS NULL)
      AND NOT EXISTS (SELECT 1 FROM whatsfresh.batches b
                       WHERE b.entity_id = e.id AND b.deleted_at IS NULL AND b.event_date >= current_date - 730)
+  -- Task 1035: brands on no purchase in 2 years (never-used included): a nudge to deactivate (Paul 2026-12-09, for TMG).
+  UNION ALL
+  SELECT 'time', 'brand_not_used', 'brand', br.id, br.name::text, NULL, NULL,
+         'Still bought? If not, untick Active in the Brands list'
+    FROM whatsfresh.brands br
+   WHERE br.account_id = p_account_id AND br.deleted_at IS NULL AND br.created_at < now() - interval '30 days'
+     AND NOT EXISTS (SELECT 1 FROM whatsfresh.batches b
+                      WHERE b.brand_id = br.id AND b.deleted_at IS NULL AND b.event_date >= current_date - 730)
 )
 SELECT g.grp,
        CASE g.grp WHEN 'recall' THEN 'Recall Readiness' ELSE 'Time Savers' END,
