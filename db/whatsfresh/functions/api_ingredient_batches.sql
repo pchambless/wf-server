@@ -8,3 +8,4 @@ AS $function$
   ORDER BY batch_number
 $function$
 ;
+

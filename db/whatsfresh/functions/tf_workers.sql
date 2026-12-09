@@ -16,3 +16,4 @@ AS $function$
     AND account_id IN (p_account_id, 0)
 $function$
 ;
+

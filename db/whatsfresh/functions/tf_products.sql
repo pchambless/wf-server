@@ -27,3 +27,4 @@ AS $function$
     AND (p_product_type_id IS NULL OR entity_type_id = p_product_type_id)
 $function$
 ;
+

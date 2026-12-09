@@ -9,3 +9,4 @@ AS $function$
                                               whatsfresh.c_getval('product_id')::integer)
 $function$
 ;
+

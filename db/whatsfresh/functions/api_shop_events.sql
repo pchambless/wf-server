@@ -26,3 +26,4 @@ AS $function$
   ORDER BY e.event_date DESC, l.name;
 $function$
 ;
+
