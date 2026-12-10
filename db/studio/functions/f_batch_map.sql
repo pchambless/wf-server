@@ -31,7 +31,14 @@ BEGIN
 
     BEGIN
       INSERT INTO whatsfresh.lineage (account_id, event_type, source_batch_id, target_batch_id, created_at, created_by)
-      VALUES (v_account, coalesce(nullif(p_event_type, ''), 'Shop->Prod'), v_source, v_target, now(), v_user)
+      VALUES (v_account,
+              -- Task 1049: the kinds of the two batches (Prod->Prod for a brine batch into a pickle batch);
+              -- the caller's p_event_type is only a fallback.
+              coalesce((SELECT s.entity_kind || '->' || t.entity_kind
+                          FROM whatsfresh.batches s, whatsfresh.batches t
+                         WHERE s.id = v_source AND t.id = v_target),
+                       nullif(p_event_type, ''), 'Shop->Prod'),
+              v_source, v_target, now(), v_user)
       RETURNING to_jsonb(lineage.*) INTO v_result;
     EXCEPTION WHEN unique_violation THEN
       RETURN jsonb_build_object('success', false, 'error', 'These batches are already mapped');
