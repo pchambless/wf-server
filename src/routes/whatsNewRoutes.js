@@ -40,7 +40,13 @@ router.get('/whats-new', async (req, res) => {
   if (latest.status === 'rejected') logger.error('[api] whats-new failed', { error: latest.reason?.message });
   if (catalog.status === 'rejected') logger.error('[api] feature-catalog failed', { error: catalog.reason?.message });
   const parts = [];
-  if (latest.status === 'fulfilled' && latest.value) parts.push(`<h3 class="tips-gems-heading">Latest release</h3>${latest.value}`);
+  // The latest release is folded (Paul 2026-12-10) so the areas show first; its summary carries the release date
+  // from the notes' own heading. Same details name as the areas, so one box is open at a time.
+  if (latest.status === 'fulfilled' && latest.value) {
+    const released = (latest.value.match(/<h2[^>]*>([^<]*)<\/h2>/) || [])[1] || '';
+    parts.push('<details class="tips-gems-area tips-gems-latest" name="tips-gems"><summary><strong>Latest release</strong>'
+      + (released ? ` <span class="tips-gems-when">${released}</span>` : '') + `</summary>${latest.value}</details>`);
+  }
   if (catalog.status === 'fulfilled' && catalog.value) parts.push(`<h3 class="tips-gems-heading">Tips &amp; Gems by area</h3>${catalog.value}`);
   res.type('html').send(parts.join('') || UNAVAILABLE);
 });
