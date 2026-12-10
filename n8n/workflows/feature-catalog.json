@@ -1,0 +1,119 @@
+{
+  "name": "feature-catalog",
+  "nodes": [
+    {
+      "id": "c1a0e1f0-0001-4c00-9000-000000000001",
+      "name": "Webhook",
+      "webhookId": "5d0c7b9e-1041-4e8a-9c41-feature0cat01",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "feature-catalog",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Cr5FofBlVGzpKoKv",
+          "name": "wf-webhook-secret"
+        }
+      }
+    },
+    {
+      "id": "c1a0e1f0-0001-4c00-9000-000000000002",
+      "name": "L01-Page-Tips",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "alwaysOutputData": true,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Tips & Gems (task 1041): live page tips and gems by nav menu group; pages not in the nav go under More.\n-- Reads this server's own studio.page_tips, so prod lists only tips that shipped. New = created in the last 30 days.\nwith nav as (\n  select distinct on (page) page, m.group_name, m.group_order, m.item_order, m.item_label\n    from (select coalesce(nullif(ltrim(n.item_url, '/'), ''),\n                          ltrim((select a->>'redirectUrl' from jsonb_array_elements(n.item_actions::jsonb) a where a->>'action' = 'redirect' limit 1), '/')) as page,\n                 n.*\n            from studio.vw_nav_menus n) m\n   where m.page is not null\n   order by page, m.group_order, m.item_order\n)\nselect coalesce(nv.group_name, 'More') as area, coalesce(nv.group_order, 999) as area_ordr,\n       p.page_name, coalesce(nv.item_label, vp.page_title, p.page_name) as page_label,\n       coalesce(nv.item_order, 999) as page_ordr, nv.page is not null as in_nav,\n       t.kind, t.tip, t.created_at >= current_date - 30 as is_new\n  from studio.page_tips t\n  join studio.pages p on p.id = t.page_id and p.deleted_at is null\n  left join studio.vw_pages vp on vp.page_id = p.id\n  left join nav nv on nv.page = p.page_name\n where t.deleted_at is null and t.kind in ('tip', 'gem')\n order by area_ordr, page_ordr, page_label, case t.kind when 'gem' then 0 else 1 end, t.ordr, t.id\n",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "V5lXvMgDf3cob0Bs",
+          "name": "Postgres Dev2"
+        }
+      }
+    },
+    {
+      "id": "c1a0e1f0-0001-4c00-9000-000000000003",
+      "name": "L02-Build-HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Tips & Gems (task 1041): every live page tip and gem, grouped by the nav menu group the page sits in.\n// One <details> per group sharing a name, so opening one closes the others (no script); a tip from the last 30 days carries a New badge.\n// Tip text is studio HTML (the same text Helpful Hints shows); labels are escaped.\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;');\nconst rows = $input.all().map((i) => i.json).filter((r) => r && r.tip);\nconst areas = [];\nfor (const r of rows) {\n  let a = areas.find((x) => x.area === r.area);\n  if (!a) { a = { area: r.area, pages: [], n: 0, newN: 0 }; areas.push(a); }\n  let p = a.pages.find((x) => x.page_name === r.page_name);\n  if (!p) { p = { page_name: r.page_name, label: r.page_label, tips: [] }; a.pages.push(p); }\n  p.tips.push(r);\n  a.n += 1;\n  if (r.is_new === true) a.newN += 1;\n}\nlet html = '<div class=\"tips-gems\">';\nif (areas.length === 0) html += '<p>No tips yet.</p>';\nelse html += '<p class=\"tips-gems-intro\">Handy features, page by page. 💎 marks a gem you might have missed. The same tips are in each page\\'s Helpful Hints.</p>';\nfor (const a of areas) {\n  html += `<details class=\"tips-gems-area\" name=\"tips-gems\"><summary><strong>${esc(a.area)}</strong> <span class=\"tips-gems-n\">${a.n}</span>`\n    + (a.newN > 0 ? ` <span class=\"tip-new\">${a.newN} new</span>` : '') + '</summary>';\n  for (const p of a.pages) {\n    html += `<h4 class=\"tips-gems-page\">${esc(p.label)}</h4><ul class=\"help-list\">`;\n    for (const t of p.tips) {\n      html += `<li>${t.is_new === true ? '<span class=\"tip-new\">New</span>' : ''}${t.kind === 'gem' ? '💎 ' : ''}${t.tip}</li>`;\n    }\n    html += '</ul>';\n  }\n  html += '</details>';\n}\nhtml += '</div>';\nreturn [{ json: { html } }];\n"
+      }
+    },
+    {
+      "id": "c1a0e1f0-0001-4c00-9000-000000000004",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { html: $json.html } }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "L01-Page-Tips",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "L01-Page-Tips": {
+      "main": [
+        [
+          {
+            "node": "L02-Build-HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "L02-Build-HTML": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "active": true
+}

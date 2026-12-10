@@ -103,8 +103,8 @@ export const actionHandlersCode = `
         }
 
         // --- show_whats_new ---
-        // Appbar "What's New" button (task 846): release notes of recent releases,
-        // built by the whats-new workflow and served by GET /api/whats-new.
+        // Appbar "Tips & Gems" button (task 1041, was What's New, task 846): newest release, then page tips and gems
+        // by area, served by GET /api/whats-new.
         if (resolvedAction.action === 'show_whats_new') {
           if (!window.popModal) return 'handled';
           let html;
@@ -114,7 +114,7 @@ export const actionHandlersCode = `
           } catch (err) {
             html = '';
           }
-          await window.popModal.openContent("What's New", html || "<p>What's New is not available right now. Please try again later.</p>");
+          await window.popModal.openContent('Tips & Gems', html || '<p>Tips &amp; Gems is not available right now. Please try again later.</p>');
           return 'handled';
         }
 
