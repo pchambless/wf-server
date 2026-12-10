@@ -23,7 +23,9 @@
           "id": "Cr5FofBlVGzpKoKv",
           "name": "wf-webhook-secret"
         }
-      }
+      },
+      "id": "e8910c58-35fe-4b52-8a87-76aca78ad115",
+      "webhookId": "7cd65454-78c0-4f45-b74d-8b2822eb648a"
     },
     {
       "name": "L01 - Build SQL",
@@ -36,7 +38,8 @@
       "parameters": {
         "mode": "runOnceForEachItem",
         "jsCode": "// Task 1001: values only; studio.f_shipment_import_api finds the account from the caller's session and checks access.\n// Every value is a bound parameter in the next node. rows = the CSV already parsed by wf-server.\nconst body = $json.body || $json;\nconst action = body.action === 'import' ? 'import' : 'check';\nconst rows = Array.isArray(body.rows) ? body.rows : [];\nreturn { json: { user: String(body.user || ''), action, upload: String(body.upload || '').slice(0, 120), rows: JSON.stringify(rows) } };\n"
-      }
+      },
+      "id": "208bbced-5695-4324-8251-01134690e895"
     },
     {
       "name": "L02 - Execute",
@@ -60,7 +63,8 @@
           "id": "V5lXvMgDf3cob0Bs",
           "name": "Postgres Dev2"
         }
-      }
+      },
+      "id": "272086ce-00f2-48cf-92c4-39883aed9e72"
     },
     {
       "name": "L99 - Respond",
@@ -73,7 +77,8 @@
       "parameters": {
         "respondWith": "allIncomingItems",
         "options": {}
-      }
+      },
+      "id": "8bcc318b-9511-4abc-8773-d77d49e48056"
     }
   ],
   "connections": {
