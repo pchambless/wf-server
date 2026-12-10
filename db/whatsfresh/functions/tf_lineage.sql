@@ -59,7 +59,7 @@ AS $function$
      LIMIT 1
   ) pr ON true
   WHERE l.account_id IN (p_account_id, 0)
-  and src.entity_kind = 'Shop'
+  and src.entity_kind IN ('Shop', 'Prod')  -- task 1049: a product made in-house (brine batch) can be a source
   and trgt.entity_kind = 'Prod'
   ORDER BY l.id DESC;
 $function$
