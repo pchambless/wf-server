@@ -48,6 +48,49 @@ export const formActionsCode = `
           sel.value = [...sel.options].some((o) => o.value === keep) ? keep : "";
         }
       };
+      // Form dropdown cascade (task 1053). A form field whose wrapper names other dropdown slots in data-cascade
+      // re-hydrates them when its <select> changes:
+      //   <div data-cascade="ship_batches_dd">{{{ship_products_dd:ship_product_id}}}</div>
+      //   <div data-dropdown-slot="ship_batches_dd">{{{ship_batches_dd:f_batch_id}}}</div>
+      // (data-cascade takes a comma list of slots.)
+      // The select's name is the context key the target hydrates read (ship_product_id here); /api/hydrate
+      // stores it (or clears it when blank) before running the target's hydrate. Name it without the f_ prefix
+      // so the save does not send it as a column. A searchable target is fine: replacing its options in place is
+      // what searchableSelect already follows.
+      const cascadeSeq = {};
+      document.addEventListener("change", async (e) => {
+        const sel = e.target;
+        if (!(sel instanceof HTMLSelectElement) || !sel.name) return;
+        const host = sel.closest("[data-cascade]");
+        const form = sel.closest("form");
+        if (!host || !form || !form.contains(host)) return;
+        const value = sel.value || null;
+        window.contextStore = { ...(window.contextStore || {}), [sel.name]: value };
+        const targets = host.getAttribute("data-cascade").split(",").map((s) => s.trim()).filter(Boolean);
+        for (const name of targets) {
+          const slot = form.querySelector('[data-dropdown-slot="' + name + '"]');
+          const target = slot && slot.querySelector("select");
+          if (!target) continue;
+          const seq = (cascadeSeq[name] = (cascadeSeq[name] || 0) + 1);
+          const response = await fetch("/api/hydrate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ template_name: name, [sel.name]: value })
+          });
+          if (!response.ok || seq !== cascadeSeq[name]) continue;   // a later pick already replaced this one
+          const temp = document.createElement("div");
+          temp.innerHTML = await response.text();
+          const fresh = temp.querySelector("select");
+          if (!fresh) continue;
+          // The target's hydrate may pick a value (an option marked selected, e.g. the product's default unit);
+          // otherwise the current pick stays if it is still offered.
+          const picked = [...fresh.options].find((o) => o.defaultSelected && o.value !== "");
+          const keep = picked ? picked.value : target.value;
+          target.innerHTML = fresh.innerHTML;
+          target.value = [...target.options].some((o) => o.value === keep) ? keep : "";
+          target.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
       // --- Inline Form Submit Handler ---
       document.addEventListener("submit", async (e) => {
         const form = e.target;
