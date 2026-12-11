@@ -8,3 +8,4 @@ AS $function$
     SELECT name FROM whatsfresh.entities WHERE id = in_id;
 $function$
 ;
+

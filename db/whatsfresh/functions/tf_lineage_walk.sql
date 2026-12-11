@@ -44,3 +44,4 @@ AS $function$
     JOIN whatsfresh.tf_lineage(p_account_id) t ON t.id = w.lineage_id
 $function$
 ;
+
