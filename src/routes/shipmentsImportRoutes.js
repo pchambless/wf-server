@@ -87,7 +87,13 @@ router.post('/shipments-import', async (req, res) => {
     const raw = Array.isArray(result) ? result[0] : result;
     const out = typeof raw?.result === 'string' ? JSON.parse(raw.result) : (raw?.result || raw);
     logger.info('[api] Response', { path: '/api/shipments-import', action, success: out?.success, counts: out?.counts });
-    res.status(out?.success ? 200 : 422).json(out || { success: false, error: 'No answer from the import' });
+    // studio.f_shipment_import_api always answers with a true/false success and, on failure, a plain message.
+    // Anything else is an n8n or database error object (it can carry the failed query text): log it, send a plain message.
+    if (typeof out?.success !== 'boolean' || (out.error !== undefined && typeof out.error !== 'string')) {
+      logger.error('[api] Shipments import failed', { path: '/api/shipments-import', action, detail: JSON.stringify(out?.error ?? out ?? null).slice(0, 500) });
+      return res.status(422).json({ success: false, error: 'The import could not run. Try again, or tell us if it keeps happening.' });
+    }
+    res.status(out.success ? 200 : 422).json(out);
   } catch (err) {
     logger.error('[api] Response', { path: '/api/shipments-import', success: false, error: err.message });
     res.status(500).json({ success: false, error: 'Server error' });

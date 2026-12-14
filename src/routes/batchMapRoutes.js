@@ -33,7 +33,12 @@ router.post('/batch-map', async (req, res) => {
     if (parsed?.success) {
       res.json({ success: true, mode: parsed.mode, data: parsed.data });
     } else {
-      res.status(422).json({ success: false, error: parsed?.error || 'Batch map operation failed' });
+      // Only plain messages from studio.f_batch_map reach the browser (same rule as /api/dml). An n8n or
+      // database error object (it can carry the failed query text) is logged here and replaced.
+      if (typeof parsed?.error !== 'string') {
+        logger.error('[api] Batch map failed', { path: '/api/batch-map', mode, detail: JSON.stringify(parsed?.error ?? parsed).slice(0, 500) });
+      }
+      res.status(422).json({ success: false, error: typeof parsed?.error === 'string' ? parsed.error : 'Batch map operation failed' });
     }
   } catch (err) {
     logger.error('[api] Response', { path: '/api/batch-map', success: false, error: err.message });
