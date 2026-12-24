@@ -48,11 +48,18 @@ echo "==> scratch database + role on the local Postgres"
 "${PSQL_ADMIN[@]}" -c "SET createrole_self_grant = 'set,inherit'" -c "CREATE ROLE $ROLE LOGIN PASSWORD '$PASS'" -c "CREATE DATABASE $DB OWNER $ROLE"
 
 echo "==> copying ${HOST}'s n8n tables (schema public only, no execution history)"
+# deployment_key stays behind: its values need the droplet's own encryption key, and under the throwaway key n8n exits
+# shortly after start. n8n makes new ones for the copy.
 # -n: no stdin; keepalives notice a dead link in about a minute; hard cap so a stalled connection cannot hang this forever
 timeout 300 ssh -n -o BatchMode=yes -o ControlMaster=no -o ControlPath=none -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$HOST" \
-  "sudo -u postgres pg_dump -Fc -n public --no-owner --no-acl --exclude-table-data='public.execution_*' n8n" > "$DUMP"
+  "sudo -u postgres pg_dump -Fc -n public --no-owner --no-acl --exclude-table-data='public.execution_*' --exclude-table-data=public.deployment_key n8n" > "$DUMP"
 # leave out what is not n8n data: extensions (dblink needs a superuser) and the schema itself (the scratch database already has public)
 pg_restore -l "$DUMP" | grep -vE " EXTENSION | COMMENT - EXTENSION | SCHEMA - public | COMMENT - SCHEMA public " > "$DUMP.list"
+# TMG's older tables default ids to pgcrypto's gen_random_uuid(); both extensions are trusted, so the scratch role can create them
+for ext in $(timeout 60 ssh -n -o BatchMode=yes -o ControlMaster=no -o ControlPath=none "$HOST" \
+    "sudo -u postgres psql -d n8n -tAXc \"select extname from pg_extension where extname in ('pgcrypto','uuid-ossp') and extnamespace='public'::regnamespace\""); do
+  SCRATCH -c "create extension if not exists \"$ext\" with schema public"
+done
 PGPASSWORD="$PASS" pg_restore -h 127.0.0.1 -U "$ROLE" -d "$DB" --no-owner --no-acl --exit-on-error -L "$DUMP.list" "$DUMP"
 rm -f "$DUMP" "$DUMP.list"
 
@@ -90,6 +97,8 @@ if [ "$ok" != 1 ]; then
   docker logs --tail 25 "$CTR" 2>&1 | sed 's/^/      /'
   exit 1
 fi
+sleep 15   # a startup that fails late (after /healthz first answers) must be seen as a failure
+bad=0
 READY=$(curl -fsS -m 3 "http://127.0.0.1:${PORT}/healthz/readiness" 2>/dev/null || echo "?")
 echo "    healthy: yes   readiness (includes the database): ${READY}"
 echo "    version inside: $(docker exec "$CTR" n8n --version 2>/dev/null)"
@@ -101,4 +110,10 @@ echo "    workflows the new version can export: ${EXPORTED}"
 ERRS=$(docker logs "$CTR" 2>&1 | grep -ciE "error|failed|exception" || true)
 echo "    log lines mentioning error/failed/exception: ${ERRS}"
 if [ "$ERRS" != "0" ]; then docker logs "$CTR" 2>&1 | grep -iE "error|failed|exception" | head -8 | sed 's/^/      /'; fi
+# --- "healthy once" is not a pass: n8n must still be running, ready, and able to export every workflow
+[ "$(docker inspect -f '{{.State.Running}}' "$CTR" 2>/dev/null)" = true ] && [ "$(docker inspect -f '{{.RestartCount}}' "$CTR")" = 0 ] || { echo "    FAIL: n8n did not stay running"; bad=1; }
+[ "$READY" != "?" ] || { echo "    FAIL: readiness never answered"; bad=1; }
+[ "$EXPORTED" = "$WF" ] || { echo "    FAIL: exported ${EXPORTED} of ${WF} workflows"; bad=1; }
+[ "$(SCRATCH -c 'select count(*) from workflow_entity')" = "$WF" ] && [ "$(SCRATCH -c 'select count(*) from credentials_entity')" = "$CRED" ] || { echo "    FAIL: workflow or credential count changed"; bad=1; }
+if [ "$bad" != 0 ]; then echo "==> REHEARSAL FAILED for n8n ${TO} on a copy of ${HOST}'s data"; exit 1; fi
 echo "==> REHEARSAL PASSED for n8n ${TO} on a copy of ${HOST}'s data (scratch DB and container are removed on exit)"

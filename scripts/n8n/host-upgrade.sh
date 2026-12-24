@@ -142,6 +142,11 @@ backup() {
   log "restore check: loading the dump into a scratch database"
   ADMIN_SQL -c "drop database if exists n8n_restorecheck" >/dev/null 2>&1
   ADMIN_SQL -c "create database n8n_restorecheck" >/dev/null || return 1
+  # the list above leaves extensions out; TMG's older tables default ids to pgcrypto's gen_random_uuid()
+  local ext
+  for ext in $(SQL -c "select extname from pg_extension where extname in ('pgcrypto','uuid-ossp') and extnamespace='public'::regnamespace"); do
+    DB=n8n_restorecheck SQL -c "create extension if not exists \"$ext\" with schema public" >/dev/null || return 1
+  done
   PGRESTORE -d n8n_restorecheck --no-owner --no-acl --exit-on-error -L "$BK.list" "$BK.dump" >/dev/null 2>&1; local rc=$?
   local live scratch
   live=$(SQL -c "select (select count(*) from workflow_entity)||'|'||(select count(*) from credentials_entity)||'|'||(select count(*) from migrations)")
