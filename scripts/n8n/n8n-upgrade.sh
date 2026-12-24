@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# RUNS LOCALLY (laptop). Upgrades n8n on the laptop, dev or prod with backup, verification and automatic rollback. Task 543.
+# RUNS LOCALLY (laptop). Upgrades n8n on the laptop, dev, prod or TMG with backup, verification and automatic rollback. Task 543.
 #
-#   n8n-upgrade.sh <local|dev|prod> [--to VERSION] [--apply] [--simulate-failure] [--allow-major]
-#   n8n-upgrade.sh <local|dev|prod> --rollback     put back the pre-upgrade version + data
-#   n8n-upgrade.sh <local|dev|prod> --finalize     accept the upgrade (rollback is refused afterwards)
+#   n8n-upgrade.sh <local|dev|prod|tmg> [--to VERSION] [--apply] [--simulate-failure] [--allow-major]
+#   n8n-upgrade.sh <local|dev|prod|tmg> --rollback     put back the pre-upgrade version + data
+#   n8n-upgrade.sh <local|dev|prod|tmg> --finalize     accept the upgrade (rollback is refused afterwards)
 #
 # Without --apply this is a PREFLIGHT ONLY: every check runs, nothing is stopped or changed.
 # The target is NOT typed: it is the nightly feed (deployment.latest_version) for the installed major version, and is
 # refused if below that row's min_safe_version. --to overrides it (still subject to the same refusal).
-# Canary order: local -> dev (soak 2-3 days) -> prod.   Workflow: see guidance entry for task 543 / Guide 28.
+# Canary order: local -> dev (soak 2-3 days) -> prod -> tmg.   Workflow: see guidance entry for task 543 / Guide 28.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/../deploy-lib/pg-query.sh"
 
-ENV_NAME="${1:?Usage: n8n-upgrade.sh <local|dev|prod> [--to V] [--apply] [--simulate-failure] [--allow-major] [--rollback|--finalize]}"
+ENV_NAME="${1:?Usage: n8n-upgrade.sh <local|dev|prod|tmg> [--to V] [--apply] [--simulate-failure] [--allow-major] [--rollback|--finalize]}"
 shift
 TO=""; APPLY=0; SIM=0; MAJOR=0; ACTION=""
 while [ $# -gt 0 ]; do
@@ -33,7 +33,8 @@ case "$ENV_NAME" in
   local) MODE=local;   SSH_HOST="";;
   dev)   MODE=droplet; SSH_HOST="n8n.whatsfresh.app";;
   prod)  MODE=droplet; SSH_HOST="root@142.93.113.124";;
-  *) echo "environment must be local, dev or prod" >&2; exit 2;;
+  tmg)   MODE=droplet; SSH_HOST="root@159.223.104.19";;
+  *) echo "environment must be local, dev, prod or tmg" >&2; exit 2;;
 esac
 [ "$SIM" = 0 ] || [ "$APPLY" = 1 ] || { echo "--simulate-failure only means something with --apply" >&2; exit 2; }
 

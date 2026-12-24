@@ -22,5 +22,13 @@ for k in $KEYS; do
   printf "%s='%s'\n" "$k" "$v" >> "$tmp"
 done
 
+# Copied only where the running container has them (TMG sets the form sandbox one).
+OPTIONAL="N8N_INSECURE_DISABLE_FORM_HTML_SANDBOX"
+for k in $OPTIONAL; do
+  v=$(docker inspect n8n --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -m1 "^${k}=" | cut -d= -f2- || true)
+  case "$v" in "") continue;; *"'"*) echo "make-host-env: $k contains a single quote - cannot be written safely" >&2; exit 1;; esac
+  printf "%s='%s'\n" "$k" "$v" >> "$tmp"
+done
+
 install -m 600 -o root -g root "$tmp" "$OUT"
 echo "make-host-env: wrote $OUT (mode $(stat -c %a "$OUT"), keys: $(cut -d= -f1 "$OUT" | tr '\n' ' '))"
