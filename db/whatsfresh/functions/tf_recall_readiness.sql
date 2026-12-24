@@ -4,10 +4,11 @@ CREATE OR REPLACE FUNCTION whatsfresh.tf_recall_readiness(p_account_id integer)
  STABLE
 AS $function$
   -- Task 1117: how much of what a recall needs is filled in, for one account. One row always.
-  -- records = the batches, suppliers and customers the recall checks look at (same windows as tf_data_check_all: change both together).
+  -- records = the batches and customers the recall checks look at (same windows as tf_data_check_all: change both together).
   -- A record with any recall gap is not ready, and counts once however many gaps it has. The gaps come from tf_data_check_all,
   -- so what counts as a gap is decided there and in data_checks (grp = recall).
   -- pct rounds down, so 100 means nothing is left to fix; NULL for an account with no batch in the window.
+  -- Suppliers are left out (Paul): in a supplier recall they contact the maker; their contact check is optional.
   -- recent_* = batches dated in the last 2 months. Only what was entered is measured: an unrecorded shipment is not seen.
 WITH gap AS MATERIALIZED (
   SELECT DISTINCT d.record_kind, d.record_id FROM whatsfresh.tf_data_check_all(p_account_id) d WHERE d.grp = 'recall'
@@ -24,15 +25,9 @@ WITH gap AS MATERIALIZED (
   SELECT 'location', l.id, false
     FROM whatsfresh.locations l
    WHERE l.account_id = p_account_id AND l.deleted_at IS NULL
-     AND ((l.is_supplier
-           AND (EXISTS (SELECT 1 FROM whatsfresh.batches b
-                         WHERE b.location_id = l.id AND b.entity_kind = 'Shop' AND b.deleted_at IS NULL
-                           AND b.event_date >= current_date - 365)
-                OR EXISTS (SELECT 1 FROM whatsfresh.shop_events s
-                            WHERE s.location_id = l.id AND s.deleted_at IS NULL AND s.event_date >= current_date - 365)))
-          OR (l.is_customer
-              AND EXISTS (SELECT 1 FROM whatsfresh.shipments s JOIN win w ON w.id = s.batch_id
-                           WHERE s.location_id = l.id AND s.deleted_at IS NULL)))
+     AND l.is_customer
+     AND EXISTS (SELECT 1 FROM whatsfresh.shipments s JOIN win w ON w.id = s.batch_id
+                  WHERE s.location_id = l.id AND s.deleted_at IS NULL)
 ), n AS (
   SELECT count(*)::int AS records,
          count(*) FILTER (WHERE g.record_id IS NULL)::int AS records_ready,
