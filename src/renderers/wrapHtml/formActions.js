@@ -123,6 +123,8 @@ export const formActionsCode = `
 
           if (result.success) {
             const panel = document.getElementById("inline_form_panel");
+            // Other components a save changes, named by the form in data-refresh-after-save.
+            const extra = (form.dataset.refreshAfterSave || "").split(",").map((x) => x.trim()).filter(Boolean);
             if (form.hasAttribute("data-stay-open")) {
               // Recall helper shipment form (task 891): stays up for the next entry, back in INSERT mode.
               window.__stayOpenAfterSave(form);
@@ -131,7 +133,6 @@ export const formActionsCode = `
               const titleEl = document.getElementById("inline_form_title");
               const noun = form.dataset.formNoun;
               if (titleEl && noun && typeof setFormTitle === "function") setFormTitle(titleEl, "INSERT", noun);
-              const extra = (form.dataset.refreshAfterSave || "").split(",").map((x) => x.trim()).filter(Boolean);
               if (extra.length) {
                 refreshComponents(extra);
                 window.__refreshFormDropdowns(form, extra);
@@ -160,7 +161,7 @@ export const formActionsCode = `
                 }
               };
               grid.addEventListener("htmx:afterSwap", onSwap);
-              refreshComponents([gridId]);
+              refreshComponents([gridId, ...extra]);
             } else {
               window.location.reload();
             }
