@@ -89,8 +89,21 @@ TGT_HEADERAUTH_CRED_NAME="wf-webhook-secret"
 # which is how the other remaps broke before. Create it on prod first: n8n editor, Credentials, SMTP, same name.
 SRC_SMTP_CRED_NAME="Gmail SMTP (personal)"
 TGT_SMTP_CRED_NAME="Gmail SMTP (personal)"
-TGT_SMTP_CRED_ID=$(curl -s -H "X-N8N-API-KEY: $TGT_KEY" "$TGT_URL/api/v1/credentials" \
-  | jq -r --arg n "$TGT_SMTP_CRED_NAME" '.data[]? | select(.type == "smtp" and .name == $n) | .id' | head -1)
+TGT_CREDS=$(curl -s -H "X-N8N-API-KEY: $TGT_KEY" "$TGT_URL/api/v1/credentials?limit=250")
+if ! echo "$TGT_CREDS" | jq -e '.data | type == "array"' >/dev/null 2>&1; then
+  echo "[import] FAIL: could not read the credential list from $TGT_URL - nothing imported" >&2
+  exit 1
+fi
+TGT_SMTP_CRED_ID=$(echo "$TGT_CREDS" \
+  | jq -r --arg n "$TGT_SMTP_CRED_NAME" '.data[] | select(.type == "smtp" and .name == $n) | .id' | head -1)
+
+# Slack (task 1137): the failure alert on server-query. n8n refuses to publish a workflow that names a credential the
+# target does not have, so Release 75 saved the new version while the old code stayed live. With a Slack credential
+# of the same name on the target its id is used; without one the Slack nodes are switched off there, since the alert
+# is best effort. f_n8n_diff leaves "disabled" on Slack nodes out of its comparison for the same reason.
+SRC_SLACK_CRED_NAME="Slack account"
+TGT_SLACK_CRED_ID=$(echo "$TGT_CREDS" \
+  | jq -r --arg n "$SRC_SLACK_CRED_NAME" '.data[] | select(.type == "slackOAuth2Api" and .name == $n) | .id' | head -1)
 
 JOIN_RUN_ID=""
 if [ "$1" = "--run-id" ]; then
@@ -186,6 +199,10 @@ while IFS= read -r WF_NAME <&3; do
     FAILED=$((FAILED+1)); continue
   fi
 
+  if [ -z "$TGT_SLACK_CRED_ID" ] && echo "$SRC_WF" | jq -e --arg n "$SRC_SLACK_CRED_NAME" 'any(.nodes[]; .credentials.slackOAuth2Api.name == $n)' >/dev/null; then
+    echo "[import] NOTE: $WF_NAME - Slack nodes switched off, the target has no '$SRC_SLACK_CRED_NAME' credential."
+  fi
+
   # API rejects id/createdAt/etc on create - only name/nodes/connections/settings.
   # settings is also rejected if it carries fields only valid on read (binaryMode,
   # availableInMCP, etc - discovered by a real 400 on first test), so it is
@@ -210,6 +227,7 @@ while IFS= read -r WF_NAME <&3; do
     --arg tid "$TGT_CRED_ID" --arg tname "$TGT_CRED_NAME" --arg sname "$SRC_CRED_NAME" \
     --arg htid "$TGT_HEADERAUTH_CRED_ID" --arg htname "$TGT_HEADERAUTH_CRED_NAME" --arg hsname "$SRC_HEADERAUTH_CRED_NAME" \
     --arg smid "$TGT_SMTP_CRED_ID" --arg smname "$TGT_SMTP_CRED_NAME" --arg smsname "$SRC_SMTP_CRED_NAME" \
+    --arg slid "$TGT_SLACK_CRED_ID" --arg slname "$SRC_SLACK_CRED_NAME" \
     --arg src_base "https://n8n.whatsfresh.app" --arg tgt_base "$TGT_URL" '
     {name, nodes: [.nodes[] |
         (if .credentials.postgres.name == $sname
@@ -220,6 +238,10 @@ while IFS= read -r WF_NAME <&3; do
            else . end) |
         (if .credentials.smtp.name == $smsname
            then .credentials.smtp = {id: $smid, name: $smname}
+           else . end) |
+        (if .credentials.slackOAuth2Api.name == $slname
+           then (if $slid != "" then .credentials.slackOAuth2Api.id = $slid
+                 else .disabled = true | del(.credentials) end)
            else . end) |
         (if .parameters.url != null and (.parameters.url | startswith($src_base))
            then .parameters.url = ($tgt_base + (.parameters.url | ltrimstr($src_base)))
@@ -254,17 +276,14 @@ while IFS= read -r WF_NAME <&3; do
 
   SRC_ACTIVE=$(echo "$SRC_WF" | jq -r '.active')
   if [ "$SRC_ACTIVE" = "true" ]; then
-    curl -s -X POST -H "X-N8N-API-KEY: $TGT_KEY" "$TGT_URL/api/v1/workflows/$TGT_ID/activate" > /dev/null
+    PUBLISH=$(curl -s -X POST -H "X-N8N-API-KEY: $TGT_KEY" "$TGT_URL/api/v1/workflows/$TGT_ID/activate")
 
-    # Verify the publish actually took - REST PUT on an active workflow moves
-    # versionId and activeVersionId together (task 253 addendum 3), but check
-    # rather than trust: this is exactly the class of bug (draft saved, live
-    # code unchanged) that started this whole task.
+    # Verify the publish actually took: n8n can save the new version and refuse to publish it, which leaves the
+    # OLD code live. That is a failed deploy, not a warning (Release 75, task 1137).
     VERIFY=$(curl -s -H "X-N8N-API-KEY: $TGT_KEY" "$TGT_URL/api/v1/workflows/$TGT_ID")
-    V_VER=$(echo "$VERIFY" | jq -r '.versionId // empty')
-    V_ACTIVE_VER=$(echo "$VERIFY" | jq -r '.activeVersionId // empty')
-    if [ -n "$V_ACTIVE_VER" ] && [ "$V_VER" != "$V_ACTIVE_VER" ]; then
-      echo "[import] WARN: $WF_NAME imported but versionId != activeVersionId after publish - verify manually in the prod editor."
+    if ! echo "$VERIFY" | jq -e '.active == true and .versionId != null and .versionId == .activeVersionId' >/dev/null 2>&1; then
+      echo "[import] FAIL: $WF_NAME was saved but NOT published - the target still runs what it ran before. n8n said: $(echo "$PUBLISH" | jq -r '.message // "(no message)"' 2>/dev/null || echo "$PUBLISH")"
+      FAILED=$((FAILED+1)); continue
     fi
   fi
 

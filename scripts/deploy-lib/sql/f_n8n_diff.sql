@@ -37,9 +37,14 @@ BEGIN
         -- also canonicalizes key order/whitespace so those don't cause false
         -- diffs either. Nodes sorted by id since array order isn't guaranteed
         -- to survive an n8n import.
+        -- Task 1009: node id and webhookId are left out and nodes are ordered by name (unique per
+        -- workflow): an import that creates a workflow gives its nodes new ids, which made an
+        -- identical workflow read as content differs.
+        -- Task 1137: "disabled" is ignored on Slack nodes only, because the import script switches them off
+        -- on a target without the Slack credential.
         SELECT w.name::text AS wf_name,
                md5(
-                 (SELECT jsonb_agg(elem - 'credentials' ORDER BY elem->>'id')
+                 (SELECT jsonb_agg(elem - 'credentials' - 'id' - 'webhookId' - CASE WHEN elem->>'type' LIKE '%.slack' THEN 'disabled' ELSE 'id' END ORDER BY elem->>'name')
                     FROM jsonb_array_elements(h.nodes::jsonb) elem)::text
                  || h.connections::jsonb::text
                ) AS content_hash
@@ -52,7 +57,7 @@ BEGIN
         SELECT * FROM dblink(v_conn,
           'SELECT w.name::text,
                   md5(
-                    (SELECT jsonb_agg(elem - ''credentials'' ORDER BY elem->>''id'')
+                    (SELECT jsonb_agg(elem - ''credentials'' - ''id'' - ''webhookId'' - CASE WHEN elem->>''type'' LIKE ''%.slack'' THEN ''disabled'' ELSE ''id'' END ORDER BY elem->>''name'')
                        FROM jsonb_array_elements(h.nodes::jsonb) elem)::text
                     || h.connections::jsonb::text
                   )
@@ -78,5 +83,4 @@ BEGIN
     PERFORM dblink_disconnect(v_conn);
 END;
 $function$
-;
 
