@@ -237,6 +237,18 @@ BEGIN
     END IF;
 
     -- ===================
+    -- SPECIAL CASE (task 1183): the Co-Pack & Resell page saves a delivery as two batches and their link, in one go.
+    -- The account was forced and checked above. The page only adds: corrections are made on the batch pages.
+    -- ===================
+    IF v_schema = 'whatsfresh' AND v_table = 'batches'
+       AND EXISTS (SELECT 1 FROM studio.vw_pages vp WHERE vp.page_id = p_page_id AND vp.page_name = 'co-pack-resell') THEN
+        IF p_mode <> 'INSERT' THEN
+            RETURN jsonb_build_object('success', false, 'error', 'Correct a delivery on Ingredient Batches or Product Batches.');
+        END IF;
+        RETURN whatsfresh.f_copack_receive(v_target_account, v_caller_email, p_data - 'account_id', p_user);
+    END IF;
+
+    -- ===================
     -- SPECIAL CASE: whatsfresh.users INSERT cannot go through generic
     -- column-write DML - password needs crypt() hashing and creation may
     -- need to link an accounts_users row atomically. Delegate to
