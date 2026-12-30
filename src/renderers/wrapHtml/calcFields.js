@@ -13,6 +13,13 @@
 //
 //   data-calc-text      NAME of a <select> in the same <form>; the field shows the chosen option's text, blank when none is chosen
 //
+// It also says a purchase in words, so a maker can see what the numbers mean (ingredient batch form):
+//
+//   <output data-calc-amount="f_quantity,f_unit_quantity,f_measure_id"></output>
+//
+//   data-calc-amount    NAMES of the quantity input, the package size input and the measure <select>; the field reads
+//                       "You bought 8 × 12 Item = 96 Item", or "You bought 50 Pound" when the package size is 1. Blank until all are filled.
+//
 // Why a page-level enhancer and not a <script> in the form template: forms are injected with innerHTML, and a <script> added
 // that way never runs (the old inline calculation in ingredient_batch_form never did). A MutationObserver recalculates a field when
 // its form is injected, so an edited row shows the value from its current inputs.
@@ -26,6 +33,23 @@ export const calcFieldsCode = `
             const sel = (out.closest('form') || document).querySelector('select[name="' + textOf + '"]');
             const opt = sel && sel.value ? sel.selectedOptions[0] : null;
             const text = opt ? opt.textContent.trim() : '';
+            if (out.value !== text) out.value = text;
+            return;
+          }
+          const amountOf = out.getAttribute('data-calc-amount');
+          if (amountOf) {
+            const scope = out.closest('form') || document;
+            const [qtyEl, perEl, sel] = amountOf.split(',').map((n) => scope.querySelector('[name="' + n.trim() + '"]'));
+            const qty = num(qtyEl && qtyEl.value);
+            const per = num(perEl && perEl.value);
+            const opt = sel && sel.value ? sel.selectedOptions[0] : null;
+            const measure = opt ? opt.textContent.trim() : '';
+            const tidy = (n) => String(parseFloat(n.toFixed(4)));
+            let text = '';
+            if (qty > 0 && per > 0 && measure) {
+              text = 'You bought ' + tidy(qty) + (per === 1 ? '' : ' × ' + tidy(per)) + ' ' + measure
+                + (per === 1 || qty === 1 ? '' : ' = ' + tidy(qty * per) + ' ' + measure);
+            }
             if (out.value !== text) out.value = text;
             return;
           }
@@ -43,8 +67,8 @@ export const calcFieldsCode = `
 
         const computeAll = (root) => {
           if (!root || !root.querySelectorAll) return;
-          if (root.matches && root.matches('[data-calc-product], [data-calc-text]')) compute(root);
-          root.querySelectorAll('[data-calc-product], [data-calc-text]').forEach(compute);
+          if (root.matches && root.matches('[data-calc-product], [data-calc-text], [data-calc-amount]')) compute(root);
+          root.querySelectorAll('[data-calc-product], [data-calc-text], [data-calc-amount]').forEach(compute);
         };
 
         ['input', 'change'].forEach((type) => document.addEventListener(type, (e) => {
