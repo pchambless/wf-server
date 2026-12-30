@@ -7,7 +7,7 @@ AS $function$
   -- mapping for that ingredient (task 823).
   -- not_needed_reason: once a Co-Pack or Resell ingredient is mapped to the batch, the ordinary ingredients that
   -- are not mapped are not needed ('co-packed' or 'resold'). Null for every other line, so a product
-  -- with no such ingredient is never affected. No ORDER BY: callers order.
+  -- with no such ingredient is never affected. Packaging (jars, lids) neither sets this off nor is marked by it. No ORDER BY: callers order.
   WITH mapped_ingr AS (
     SELECT DISTINCT sb.entity_id
     FROM whatsfresh.lineage ln
@@ -43,7 +43,7 @@ AS $function$
   SELECT l.ingredient_id, l.ingredient_order, l.ingredient, l.qty_meas, l.used_for, l.is_mapped,
          CASE WHEN l.used_for = 'Ingredient' AND NOT l.is_mapped AND l.ingredient_id IS NOT NULL
               THEN (SELECT CASE min(d.used_for) WHEN 'Co-Pack' THEN 'co-packed' WHEN 'Resell' THEN 'resold' END
-                      FROM lines d WHERE d.is_mapped AND d.used_for <> 'Ingredient') END
+                      FROM lines d WHERE d.is_mapped AND d.used_for IN ('Co-Pack', 'Resell')) END
   FROM lines l
 $function$
 ;
