@@ -43,7 +43,7 @@ BEGIN
     IF NOT p_dry_run THEN
         INSERT INTO agile.agile_impacts
                (task_id, item_type, schema_name, object_name, component_name, status, description, created_by)
-        SELECT p_task_id, c.item_type, c.schema_name, c.object_name,
+        SELECT p_task_id, c.item_type, c.schema_name, left(c.object_name, 100),  -- the log column holds 100; a function with many inputs is longer
                NULLIF(c.component_name, ''), c.status, c.description, p_by
           FROM _cap c;
         GET DIAGNOSTICS v_rows = ROW_COUNT;

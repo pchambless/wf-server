@@ -83,4 +83,5 @@ BEGIN
     PERFORM dblink_disconnect(v_conn);
 END;
 $function$
+;
 

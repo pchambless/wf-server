@@ -49,4 +49,6 @@ BEGIN
 
   RETURN jsonb_build_object('own', v_own, 'mapped', v_mapped);
 END
-$function$;
+$function$
+;
+
