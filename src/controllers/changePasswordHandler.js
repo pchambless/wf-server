@@ -25,7 +25,7 @@ export async function handleChangePassword(req, res) {
       query: `SELECT * FROM whatsfresh.api_change_password(${escSqlString(email)}, ${escSqlString(old_password)}, ${escSqlString(new_password)})`,
       params: {},
       source: 'change-password'
-    });
+    }, { sensitive: true });
 
     const row = Array.isArray(result) ? result[0] : result;
 

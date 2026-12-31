@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { callWorkflow } from '../utils/n8nClient.js';
+import { redactValue } from '../utils/redact.js';
 import logger from '../utils/logger.js';
 import { normalizeHtml, applySelectedAccount, compileHandlebars } from './hydrationUtils.js';
 import { buildHtmxDiv } from '../renderers/buildHtmxDiv.js';
@@ -66,7 +67,7 @@ router.post('/hydrate', async (req, res) => {
 
   logger.info('[api] Request', {
     path: '/api/hydrate',
-    body: req.body
+    body: redactValue(req.body)
   });
 
   // Signed-in users only: public pages (login, register) render on the server and never call this route (task 859).

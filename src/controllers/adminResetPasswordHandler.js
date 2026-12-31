@@ -33,7 +33,7 @@ export async function handleAdminResetPassword(req, res) {
       query: `SELECT * FROM whatsfresh.api_admin_reset_password(${parseInt(user_id, 10)}, ${escSqlString(new_password)}, ${escSqlString(email)})`,
       params: {},
       source: 'admin-reset-password'
-    });
+    }, { sensitive: true });
     const row = Array.isArray(result) ? result[0] : result;
 
     if (!row?.success) {

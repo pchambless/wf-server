@@ -41,7 +41,7 @@ export async function handleRegister(req, res) {
       query: `SELECT * FROM whatsfresh.api_register_user(${esc(email)}, ${esc(password)}, ${esc(first_name)}, ${esc(last_name)}, ${esc(company_name)}, ${esc(zip_code)}, ${esc(description)}, ${esc(street_address)}, ${esc(city)}, ${esc(state_code)}, ${esc(url)})`,
       params: {},
       source: 'register'
-    });
+    }, { sensitive: true });
 
     const row = Array.isArray(result) ? result[0] : result;
 
