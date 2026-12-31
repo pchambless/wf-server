@@ -207,6 +207,7 @@ while IFS= read -r WF_NAME <&3; do
   # settings is also rejected if it carries fields only valid on read (binaryMode,
   # availableInMCP, etc - discovered by a real 400 on first test), so it is
   # reduced to just executionOrder here rather than passed through verbatim.
+  # saveDataSuccessExecution "none" is carried too: login has it so typed passwords are not kept in saved runs (task 1199).
   # Three remaps needed, all found the hard way:
   # - the postgres credential, from dev's name to target's id+name (credential ids
   #   are never portable across n8n instances)
@@ -249,7 +250,8 @@ while IFS= read -r WF_NAME <&3; do
         (if .parameters.jsCode != null and (.parameters.jsCode | contains($src_base))
            then .parameters.jsCode = (.parameters.jsCode | split($src_base) | join($tgt_base))
            else . end)],
-     connections, settings: {executionOrder: (.settings.executionOrder // "v1")}}
+     connections, settings: ({executionOrder: (.settings.executionOrder // "v1")}
+       + (if .settings.saveDataSuccessExecution == "none" then {saveDataSuccessExecution: "none"} else {} end))}
   ')
 
   # Idempotent re-run: update if it already exists on target instead of erroring on create.
