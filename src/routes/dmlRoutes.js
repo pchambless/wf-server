@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { callWorkflow } from '../utils/n8nClient.js';
+import { hasSecret, REDACTED } from '../utils/redact.js';
 import logger from '../utils/logger.js';
 
 const router = Router();
@@ -107,7 +108,7 @@ router.post('/dml', async (req, res) => {
       // Only plain messages from studio.dml reach the browser. An n8n or database error
       // object (it carries the failed query text) is logged here and replaced.
       if (typeof parsed?.error !== 'string') {
-        logger.error('[api] DML failed', { path: '/api/dml', page_id, mode, detail: JSON.stringify(parsed?.error ?? parsed).slice(0, 500) });
+        logger.error('[api] DML failed', { path: '/api/dml', page_id, mode, detail: hasSecret(formFields) ? REDACTED : JSON.stringify(parsed?.error ?? parsed).slice(0, 500) });
       }
       res.status(422).json({ success: false, error: typeof parsed?.error === 'string' ? parsed.error : 'DML failed' });
     }

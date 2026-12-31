@@ -7,6 +7,7 @@ import session from 'express-session';
 import SessionFileStore from 'session-file-store';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { redactUrl } from './utils/redact.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -42,6 +43,8 @@ app.use(helmet({
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 3000 }));
 
+// Passwords typed into a page address (bots do this) stay out of the request log.
+morgan.token('url', (req) => redactUrl(req.originalUrl || req.url));
 app.use(morgan('dev', {
   skip: (req) => req.path === '/favicon.ico' || req.path === '/health'
 }));
@@ -77,6 +80,9 @@ app.use(session({
 app.get('/', (req, res) => {
   res.redirect(302, process.env.MARKETING_URL || 'https://v2-market.whatsfresh.app');
 });
+
+// The sign-in forms submit from script. If the script did not run, the browser posts here instead: show the page again.
+app.post(['/login', '/register', '/change-password'], (req, res) => res.redirect(303, req.path));
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
