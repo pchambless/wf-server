@@ -105,10 +105,14 @@ const PROBLEM_HELP = {
   ]
 };
 
-export async function sendSignupProblem({ first_name, last_name, email, company_name, zip_code, reason, account_id = null }) {
+// details: everything typed on the signup page except the password, in the accounts form's order, so an account
+// added by hand can be copied from the email. Blank ones stay in, so it is clear they were left empty.
+export async function sendSignupProblem({ details = {}, reason, account_id = null }) {
+  const { first_name, last_name, email, company_name, description, street_address, city, state_code, zip_code, url } = details;
   const now = Date.now();
   for (const [k, t] of recentProblems) if (now - t >= HOUR) recentProblems.delete(k);
   const short = (v) => oneLine(v).slice(0, 200);
+  const typed = (v) => oneLine(v).slice(0, 1000) || '(blank)';
   const key = [email, company_name, reason].map((v) => short(v).toLowerCase()).join('|');
   if (recentProblems.has(key) || recentProblems.size >= PROBLEM_MAX_PER_HOUR) {
     logger.warn('[signup-email] problem alert held back', { reason: short(reason) });
@@ -127,10 +131,19 @@ export async function sendSignupProblem({ first_name, last_name, email, company_
     '',
     ...help,
     '',
-    `Name: ${short(first_name)} ${short(last_name)}`,
-    `Company: ${short(company_name)}`,
-    `Email: ${short(email)}`,
-    `Zip: ${short(zip_code)}`,
+    'Person',
+    `First name: ${typed(first_name)}`,
+    `Last name: ${typed(last_name)}`,
+    `Email: ${typed(email)}`,
+    '',
+    'Account (same order as the Account form)',
+    `Name: ${typed(company_name)}`,
+    `Street address: ${typed(street_address)}`,
+    `City: ${typed(city)}`,
+    `State: ${typed(state_code)}`,
+    `Zip code: ${typed(zip_code)}`,
+    `Website: ${typed(url)}`,
+    `Description: ${typed(description)}`,
     '',
     ...(account_id ? [] : ['They have not been emailed.']),
     'Anyone can type any email into the signup page, so check it is really them first.',
