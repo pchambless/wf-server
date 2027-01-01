@@ -11,7 +11,7 @@ BEGIN
     RETURN;
   END IF;
 
-  IF EXISTS (SELECT 1 FROM whatsfresh.accounts WHERE name = p_company_name) THEN
+  IF EXISTS (SELECT 1 FROM whatsfresh.accounts WHERE name = p_company_name AND deleted_at IS NULL) THEN
     RETURN QUERY SELECT false, NULL::integer, NULL::integer, 'Company name already registered'::text;
     RETURN;
   END IF;
