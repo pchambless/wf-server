@@ -39,7 +39,11 @@ export async function handleRegister(req, res) {
   // Tell Paul and Joel about a signup that did not go through. Not awaited: it must not hold up the answer.
   let account_id = null;
   const reportProblem = (reason) =>
-    sendSignupProblem({ first_name, last_name, email, company_name, zip_code, reason, account_id }).catch((e) =>
+    sendSignupProblem({
+      details: { first_name, last_name, email, company_name, description, street_address, city, state_code, zip_code, url },
+      reason,
+      account_id
+    }).catch((e) =>
       logger.warn('[signup-email] problem alert failed', { error: e.message })
     );
 
