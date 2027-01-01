@@ -1,6 +1,7 @@
 import { callWorkflow } from '../utils/n8nClient.js';
 import logger from '../utils/logger.js';
 import { sendSignupEmails } from '../utils/signupEmails.js';
+import { startSignupTrial } from '../utils/signupTrial.js';
 import { normalizeEmail, isPlainEmail } from '../utils/emailCheck.js';
 
 export async function handleRegister(req, res) {
@@ -55,7 +56,10 @@ export async function handleRegister(req, res) {
     }
 
     // Welcome + signup alert (task 663). Not awaited: the account exists, a mail problem must not affect the signup.
-    sendSignupEmails({ first_name, last_name, email, company_name, zip_code, account_id: row.account_id, user_id: row.user_id });
+    // The Stripe trial (task 1203) goes first so the emails can say how it went; neither holds up the signup.
+    startSignupTrial(row.account_id).then((trial) =>
+      sendSignupEmails({ first_name, last_name, email, company_name, zip_code, account_id: row.account_id, user_id: row.user_id, trial })
+    );
 
     // Auto-login: set session
     await callWorkflow('setvals', {

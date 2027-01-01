@@ -11,7 +11,36 @@ const ALERT_RECIPIENTS = (process.env.SIGNUP_ALERT_RECIPIENTS || 'pc7900@gmail.c
 
 const oneLine = (v) => String(v || '').replace(/\s+/g, ' ').trim();
 
-export function sendSignupEmails({ first_name, last_name, email, company_name, zip_code, account_id, user_id }) {
+const longDate = (d) =>
+  d.toLocaleDateString('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: 'long', day: 'numeric' });
+
+// trial: null when the Stripe step is switched off, else what startSignupTrial returned (task 1203).
+const billingLine = (trial) =>
+  trial?.started
+    ? `Your 30-day free trial runs through ${longDate(trial.trial_end)}. You don't need a card to start. Before it ends, we'll email you a link for adding one. After the trial it's $30 a month, or $300 a year if you'd rather pay yearly.`
+    : "We'll be in touch about billing.";
+
+const alertBilling = (trial, account_id) => {
+  if (trial?.started) {
+    return [
+      `Stripe: 30-day trial started at $30/month, ends ${longDate(trial.trial_end)}. Nothing to set up by hand.`,
+      `Customer ${trial.customer}, subscription ${trial.subscription}, both saved on account ${account_id}.`,
+      'If this maker was promised a different price, change the subscription in Stripe before the trial ends.'
+    ];
+  }
+  const byHand = [
+    'Joel: please create a Stripe customer and subscribe this account to the right plan. When it exists,',
+    `tell Paul the Stripe customer id so it can be recorded on account ${account_id}.`
+  ];
+  if (!trial) return byHand;
+  return [
+    `Stripe: THE TRIAL DID NOT START BY ITSELF (${oneLine(trial.error).slice(0, 200)}).`,
+    `Look in Stripe first, so nobody is added twice. Customer: ${trial.customer || 'none reported'}. Subscription: ${trial.subscription || 'none reported'}.`,
+    ...byHand
+  ];
+};
+
+export function sendSignupEmails({ first_name, last_name, email, company_name, zip_code, account_id, user_id, trial = null }) {
   const first = oneLine(first_name);
   const company = oneLine(company_name);
 
@@ -23,7 +52,7 @@ export function sendSignupEmails({ first_name, last_name, email, company_name, z
       '',
       `Your WhatsFresh account for ${company} is ready. Sign in any time at https://v2.whatsfresh.app/login with the email you registered with.`,
       '',
-      "We'll be in touch about billing. If anything is confusing or missing, use the Feedback button in the app. It comes straight to us and we answer it.",
+      `${billingLine(trial)} If anything is confusing or missing, use the Feedback button in the app. It comes straight to us and we answer it.`,
       '',
       'Thanks for trying WhatsFresh.',
       'Paul'
@@ -40,8 +69,7 @@ export function sendSignupEmails({ first_name, last_name, email, company_name, z
     `Zip: ${oneLine(zip_code)}`,
     `Account id: ${account_id}   User id: ${user_id}`,
     '',
-    'Joel: please create a Stripe customer and subscribe this account to the right plan. When it exists,',
-    `tell Paul the Stripe customer id so it can be recorded on account ${account_id}.`,
+    ...alertBilling(trial, account_id),
     '',
     'Internal note for Paul and Joel: please do not forward this email to the customer.'
   ].join('\n');
