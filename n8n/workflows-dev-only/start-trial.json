@@ -139,7 +139,7 @@
       "credentials": {
         "stripeApi": {
           "id": "SET-ON-DEV",
-          "name": "Stripe sandbox (signup trial)"
+          "name": "WF Stripe sandbox"
         }
       },
       "onError": "continueErrorOutput"
@@ -275,7 +275,7 @@
       "credentials": {
         "stripeApi": {
           "id": "SET-ON-DEV",
-          "name": "Stripe sandbox (signup trial)"
+          "name": "WF Stripe sandbox"
         }
       },
       "onError": "continueErrorOutput"
@@ -369,7 +369,7 @@
       "credentials": {
         "stripeApi": {
           "id": "SET-ON-DEV",
-          "name": "Stripe sandbox (signup trial)"
+          "name": "WF Stripe sandbox"
         }
       },
       "onError": "continueErrorOutput"
