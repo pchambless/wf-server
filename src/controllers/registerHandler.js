@@ -1,6 +1,6 @@
 import { callWorkflow } from '../utils/n8nClient.js';
 import logger from '../utils/logger.js';
-import { sendSignupEmails } from '../utils/signupEmails.js';
+import { sendSignupEmails, sendSignupProblem } from '../utils/signupEmails.js';
 import { startSignupTrial } from '../utils/signupTrial.js';
 import { normalizeEmail, isPlainEmail } from '../utils/emailCheck.js';
 
@@ -36,6 +36,13 @@ export async function handleRegister(req, res) {
     return res.status(400).json({ success: false, message: 'Password must be at least 8 characters' });
   }
 
+  // Tell Paul and Joel about a signup that did not go through. Not awaited: it must not hold up the answer.
+  let account_id = null;
+  const reportProblem = (reason) =>
+    sendSignupProblem({ first_name, last_name, email, company_name, zip_code, reason, account_id }).catch((e) =>
+      logger.warn('[signup-email] problem alert failed', { error: e.message })
+    );
+
   try {
     const esc = (val) => val ? `'${val.replace(/'/g, "''")}'` : 'NULL';
     const result = await callWorkflow('server-query', {
@@ -52,8 +59,11 @@ export async function handleRegister(req, res) {
         success: false,
         reason: row?.error_message || 'registration_failed'
       });
+      reportProblem(row?.error_message || 'Registration failed');
       return res.status(400).json({ success: false, message: row?.error_message || 'Registration failed' });
     }
+
+    account_id = row.account_id;
 
     // Welcome + signup alert (task 663). Not awaited: the account exists, a mail problem must not affect the signup.
     // The Stripe trial (task 1203) goes first so the emails can say how it went; neither holds up the signup.
@@ -73,6 +83,7 @@ export async function handleRegister(req, res) {
 
     return req.session.save((err) => {
       if (err) {
+        reportProblem(`Session error: ${err.message}`);
         return res.status(500).json({ success: false, message: 'Session error' });
       }
 
@@ -90,6 +101,7 @@ export async function handleRegister(req, res) {
       success: false,
       error: err.message
     });
+    reportProblem(err.message);
     return res.status(500).json({ success: false, message: 'Registration service unavailable' });
   }
 }
