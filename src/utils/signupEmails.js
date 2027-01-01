@@ -82,6 +82,73 @@ export function sendSignupEmails({ first_name, last_name, email, company_name, z
     }))
   ];
 
+  return sendAll(messages, account_id);
+}
+
+// A signup that was refused or broke (task 1203): Paul and Joel get told, because the person may need an account
+// set up by hand (e.g. a second company on a login that already exists). Typing mistakes the person can fix on the
+// page (missing field, short password) do not come here. The endpoint is public, so the same attempt is reported
+// once an hour and at most PROBLEM_MAX_PER_HOUR alerts go out in an hour; the rest are only logged.
+const HOUR = 60 * 60 * 1000;
+const PROBLEM_MAX_PER_HOUR = 10;
+const recentProblems = new Map();
+
+const PROBLEM_HELP = {
+  'Email already registered': [
+    'This email already has a login, so signup refused it.',
+    'They may have forgotten they have an account (send them to sign in, or to reset the password), or this may be a',
+    'second company, which we add by hand: create the account, connect it to their login, then start the trial in Stripe.'
+  ],
+  'Company name already registered': [
+    'Another active account already has this company name, so signup refused it.',
+    'They may already be set up under a different email. Check before creating anything.'
+  ]
+};
+
+export async function sendSignupProblem({ first_name, last_name, email, company_name, zip_code, reason, account_id = null }) {
+  const now = Date.now();
+  for (const [k, t] of recentProblems) if (now - t >= HOUR) recentProblems.delete(k);
+  const short = (v) => oneLine(v).slice(0, 200);
+  const key = [email, company_name, reason].map((v) => short(v).toLowerCase()).join('|');
+  if (recentProblems.has(key) || recentProblems.size >= PROBLEM_MAX_PER_HOUR) {
+    logger.warn('[signup-email] problem alert held back', { reason: short(reason) });
+    return [];
+  }
+  recentProblems.set(key, now);
+
+  const help = PROBLEM_HELP[reason] || [
+    account_id
+      ? `Account ${account_id} WAS created, but the signup broke after that. They can probably just sign in.`
+      : 'Something broke on our side, so they saw an error. Check whether the account exists before creating it by hand.',
+    `Error: ${short(reason)}`
+  ];
+  const text = [
+    'A WhatsFresh signup did not go through',
+    '',
+    ...help,
+    '',
+    `Name: ${short(first_name)} ${short(last_name)}`,
+    `Company: ${short(company_name)}`,
+    `Email: ${short(email)}`,
+    `Zip: ${short(zip_code)}`,
+    '',
+    ...(account_id ? [] : ['They have not been emailed.']),
+    'Anyone can type any email into the signup page, so check it is really them first.',
+    ...(recentProblems.size >= PROBLEM_MAX_PER_HOUR
+      ? ['', `This is alert ${PROBLEM_MAX_PER_HOUR} within an hour. Any more this hour are only in the server log.`]
+      : [])
+  ].join('\n');
+
+  return sendAll(
+    ALERT_RECIPIENTS.map((to) => ({
+      label: 'problem',
+      body: { to, subject: `Signup needs a look: ${short(company_name)}`, text }
+    })),
+    account_id
+  );
+}
+
+function sendAll(messages, account_id) {
   return Promise.allSettled(
     messages.map(async ({ label, body }) => {
       try {
