@@ -138,8 +138,8 @@
       },
       "credentials": {
         "stripeApi": {
-          "id": "SET-ON-DEV",
-          "name": "Stripe sandbox (signup trial)"
+          "id": "F9xlnyfuLDCoxMFR",
+          "name": "WF Stripe sandbox"
         }
       },
       "onError": "continueErrorOutput"
@@ -274,8 +274,8 @@
       },
       "credentials": {
         "stripeApi": {
-          "id": "SET-ON-DEV",
-          "name": "Stripe sandbox (signup trial)"
+          "id": "F9xlnyfuLDCoxMFR",
+          "name": "WF Stripe sandbox"
         }
       },
       "onError": "continueErrorOutput"
@@ -368,8 +368,8 @@
       },
       "credentials": {
         "stripeApi": {
-          "id": "SET-ON-DEV",
-          "name": "Stripe sandbox (signup trial)"
+          "id": "F9xlnyfuLDCoxMFR",
+          "name": "WF Stripe sandbox"
         }
       },
       "onError": "continueErrorOutput"
