@@ -95,6 +95,7 @@ WITH win AS (
          'Still used? If not, untick Active in the Ingredients list'
     FROM ent e
    WHERE e.entity_kind = 'Shop' AND e.created_at < now() - interval '30 days'
+     AND e.product_id IS NULL  -- task 1205: a Co-Pack or Resell ingredient is used by its product, not by a recipe
      AND EXISTS (SELECT 1 FROM whatsfresh.product_recipes r JOIN ent p ON p.id = r.product_id WHERE r.deleted_at IS NULL)
      AND NOT EXISTS (SELECT 1 FROM whatsfresh.product_recipes r JOIN ent p ON p.id = r.product_id
                       WHERE r.ingredient_id = e.id AND r.deleted_at IS NULL)

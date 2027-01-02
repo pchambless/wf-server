@@ -7,17 +7,17 @@ AS $function$
 -- raises, and the exception block undoes what was written. Called by the page's branch in the shared save function,
 -- which has already set the account from the signed-in caller; the caller is checked again here.
 -- copack_pick: the choice list of the form. Positive = a Purchase Type (first delivery of the product);
--- negative = one of the product's Co-Pack or Resell ingredients. Task 1204: the type is picked at the top of the page,
+-- negative = the Co-Pack or Resell ingredient linked to the product. Task 1204: the type is picked at the top of the page,
 -- so a choice that no longer fits the product (someone else saved meanwhile) is refused, never ignored.
+-- Task 1205: the ingredient is linked to its product directly; recipes are the maker's own and are never touched here.
 DECLARE
   v_product   whatsfresh.entities%ROWTYPE;
   v_shop      whatsfresh.batches%ROWTYPE;
   v_prod      whatsfresh.batches%ROWTYPE;
   v_type      record;
   v_other     record;
-  v_linked    integer[];
+  v_linked    record;
   v_ingr      integer;
-  v_line      integer;
   v_pick      integer;
   v_number    text := nullif(btrim(p_data ->> 'batch_number'), '');
   v_own       text := nullif(btrim(p_data ->> 'own_number'), '');
@@ -75,30 +75,17 @@ BEGIN
        AND m.account_id IN (p_account_id, 0) AND m.deleted_at IS NULL;
     IF NOT FOUND THEN RAISE EXCEPTION 'Pick the measure.'; END IF;
 
-    -- The Co-Pack or Resell ingredient behind the product. It is remembered as a line of the product's recipe.
-    SELECT array_agg(i.id ORDER BY i.id) INTO v_linked
-      FROM whatsfresh.product_recipes r
-      JOIN whatsfresh.entities i ON i.id = r.ingredient_id AND i.entity_kind = 'Shop' AND i.deleted_at IS NULL AND i.account_id = p_account_id
-      JOIN whatsfresh.entity_types t ON t.id = i.entity_type_id AND t.used_for IN ('Co-Pack', 'Resell')
-     WHERE r.product_id = v_product.id AND r.deleted_at IS NULL;
-
-    IF v_linked IS NOT NULL AND v_pick > 0 THEN
-      SELECT max(t.name) INTO v_name FROM whatsfresh.entities i JOIN whatsfresh.entity_types t ON t.id = i.entity_type_id WHERE i.id = ANY (v_linked);
-      IF NOT EXISTS (SELECT 1 FROM whatsfresh.entities i WHERE i.id = ANY (v_linked) AND i.entity_type_id = v_pick) THEN
-        RAISE EXCEPTION '% is already received under %. Pick that Purchase Type at the top.', v_product.name, v_name;
+    -- The Co-Pack or Resell ingredient linked to the product.
+    SELECT x.* INTO v_linked FROM whatsfresh.tf_copack_items(p_account_id) x WHERE x.product_id = v_product.id;
+    IF FOUND THEN
+      IF v_pick > 0 AND v_pick <> v_linked.type_id THEN
+        RAISE EXCEPTION '% is already received under %. Pick that Purchase Type at the top.', v_product.name, v_linked.type_name;
+      ELSIF v_pick < 0 AND -v_pick <> v_linked.ingredient_id THEN
+        RAISE EXCEPTION 'The setup of % has changed. Pick the product again at the top.', v_product.name;
       END IF;
-    ELSIF v_pick < 0 AND NOT (-v_pick = ANY (coalesce(v_linked, '{}'))) THEN
-      RAISE EXCEPTION 'The recipe of % has changed. Pick the product again at the top.', v_product.name;
-    END IF;
-
-    IF cardinality(v_linked) = 1 THEN
-      v_ingr := v_linked[1];
-    ELSIF cardinality(v_linked) > 1 THEN
-      IF v_pick IS NULL OR NOT (-v_pick = ANY (v_linked)) THEN
-        RAISE EXCEPTION '% has more than one Co-Pack or Resell item in its recipe. Pick which one came in.', v_product.name;
-      END IF;
-      v_ingr := -v_pick;
+      v_ingr := v_linked.ingredient_id;
     ELSE
+      IF v_pick < 0 THEN RAISE EXCEPTION 'The setup of % has changed. Pick the product again at the top.', v_product.name; END IF;
       SELECT t.id, t.name, t.used_for INTO v_type FROM whatsfresh.entity_types t
        WHERE t.id = v_pick AND t.account_id = p_account_id AND t.entity_kind = 'Shop'
          AND t.used_for IN ('Co-Pack', 'Resell') AND t.deleted_at IS NULL;
@@ -108,34 +95,24 @@ BEGIN
       -- The maker may have set the ingredient up already, under the product's own name.
       SELECT i.id INTO v_ingr FROM whatsfresh.entities i
        WHERE i.account_id = p_account_id AND i.entity_kind = 'Shop' AND i.entity_type_id = v_type.id
-         AND i.deleted_at IS NULL AND lower(btrim(i.name)) IN (lower(v_name), lower(btrim(v_product.name)))
+         AND i.deleted_at IS NULL AND i.product_id IS NULL AND lower(btrim(i.name)) IN (lower(v_name), lower(btrim(v_product.name)))
        ORDER BY lower(btrim(i.name)) = lower(v_name) DESC, i.id LIMIT 1;
-      IF v_ingr IS NULL THEN
+      IF v_ingr IS NOT NULL THEN
+        UPDATE whatsfresh.entities SET product_id = v_product.id, updated_at = now(), updated_by = p_user WHERE id = v_ingr;
+      ELSE
         SELECT i.id, i.deleted_at, t.name AS type_name INTO v_other
           FROM whatsfresh.entities i JOIN whatsfresh.entity_types t ON t.id = i.entity_type_id
          WHERE i.account_id = p_account_id AND i.entity_kind = 'Shop' AND i.name = v_name;
         IF FOUND AND v_other.deleted_at IS NULL THEN
-          RAISE EXCEPTION 'The ingredient % already exists under %. Pick that Purchase Type, or add the ingredient to the recipe on Recipes.', v_name, v_other.type_name;
+          RAISE EXCEPTION 'The ingredient % already exists under %. Pick that Purchase Type, or set its Product on Ingredients.', v_name, v_other.type_name;
         ELSIF FOUND THEN
-          UPDATE whatsfresh.entities SET deleted_at = NULL, deleted_by = NULL, entity_type_id = v_type.id, updated_at = now(), updated_by = p_user
+          UPDATE whatsfresh.entities SET deleted_at = NULL, deleted_by = NULL, entity_type_id = v_type.id, product_id = v_product.id, updated_at = now(), updated_by = p_user
            WHERE id = v_other.id RETURNING id INTO v_ingr;
         ELSE
-          INSERT INTO whatsfresh.entities (account_id, name, entity_kind, entity_type_id, default_measure_id, default_location_id, best_by_days, default_unit_quantity, created_at, created_by)
-          VALUES (p_account_id, v_name, 'Shop', v_type.id, v_measure, v_supplier, v_product.best_by_days, 1, now(), p_user)
+          INSERT INTO whatsfresh.entities (account_id, name, entity_kind, entity_type_id, default_measure_id, default_location_id, best_by_days, default_unit_quantity, product_id, created_at, created_by)
+          VALUES (p_account_id, v_name, 'Shop', v_type.id, v_measure, v_supplier, v_product.best_by_days, 1, v_product.id, now(), p_user)
           RETURNING id INTO v_ingr;
         END IF;
-      END IF;
-
-      -- A line dropped from this recipe earlier comes back; otherwise a new first line.
-      SELECT r.id INTO v_line FROM whatsfresh.product_recipes r
-       WHERE r.product_id = v_product.id AND r.ingredient_id = v_ingr AND r.deleted_at IS NOT NULL ORDER BY r.id DESC LIMIT 1;
-      IF FOUND THEN
-        UPDATE whatsfresh.product_recipes SET deleted_at = NULL, deleted_by = NULL, updated_at = now(), updated_by = p_user WHERE id = v_line;
-      ELSE
-        INSERT INTO whatsfresh.product_recipes (product_id, ingredient_id, measure_id, ingredient_order, quantity, created_at, created_by)
-        SELECT v_product.id, v_ingr, coalesce(v_product.default_measure_id, v_measure),
-               greatest(coalesce(min(r.ingredient_order) - 1, 10), 0), coalesce(nullif(v_product.recipe_quantity, 0), 1), now(), p_user
-          FROM whatsfresh.product_recipes r WHERE r.product_id = v_product.id AND r.deleted_at IS NULL;
       END IF;
     END IF;
 

@@ -9,6 +9,7 @@ AS $function$
     ('batches', 'location_id', 'locations'),
     ('batches', 'brand_id', 'brands'),
     ('entities', 'entity_type_id', 'entity_types'),
+    ('entities', 'product_id', 'entities'),
     ('entities', 'default_measure_id', 'measures'),
     ('entities', 'default_location_id', 'locations'),
     ('lineage', 'source_batch_id', 'batches'),
