@@ -210,7 +210,7 @@ BEGIN
          WHERE l.source_batch_id = v_shop.id AND p.entity_id = v_product.id AND p.deleted_at IS NULL;
         IF v_count <> 1 THEN v_ours := NULL; END IF;
       END IF;
-      IF v_ours IS NULL THEN RAISE EXCEPTION 'Enter our own batch number, or choose Same as theirs.'; END IF;
+      IF v_ours IS NULL THEN RAISE EXCEPTION 'Enter our own batch number, or tick Same as theirs.'; END IF;
     END IF;
 
     SELECT p.* INTO v_prod FROM whatsfresh.batches p
@@ -221,7 +221,7 @@ BEGIN
     IF v_prod.id IS NOT NULL AND v_prod.entity_id IS DISTINCT FROM v_product.id THEN
       RAISE EXCEPTION 'Our batch number % is already used by % (batch date %). %', v_prod.batch_number,
         (SELECT e.name FROM whatsfresh.entities e WHERE e.id = v_prod.entity_id), coalesce(v_prod.event_date::text, 'none'),
-        CASE WHEN v_use_own THEN 'Enter a different number.' ELSE 'Choose Our own and enter a different number.' END;
+        CASE WHEN v_use_own THEN 'Enter a different number.' ELSE 'Clear Same as theirs and enter a different number.' END;
     ELSIF v_prod.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM whatsfresh.lineage l WHERE l.source_batch_id = v_shop.id AND l.target_batch_id = v_prod.id) THEN
       RAISE EXCEPTION 'Our batch % of % already exists and did not come from %. Record this delivery on Ingredient Batches, then link the two on Batch Mapping.',
         v_prod.batch_number, v_product.name, v_number;
