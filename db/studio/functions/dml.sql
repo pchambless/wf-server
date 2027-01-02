@@ -238,12 +238,14 @@ BEGIN
 
     -- ===================
     -- SPECIAL CASE (task 1183): the Co-Pack & Resell page saves a delivery as two batches and their link, in one go.
-    -- The account was forced and checked above. The page only adds: corrections are made on the batch pages.
+    -- The account was forced and checked above. UPDATE corrects a clicked delivery (task 1204); a delivery is removed on the batch pages.
     -- ===================
     IF v_schema = 'whatsfresh' AND v_table = 'batches'
        AND EXISTS (SELECT 1 FROM studio.vw_pages vp WHERE vp.page_id = p_page_id AND vp.page_name = 'co-pack-resell') THEN
-        IF p_mode <> 'INSERT' THEN
-            RETURN jsonb_build_object('success', false, 'error', 'Correct a delivery on Ingredient Batches or Product Batches.');
+        IF p_mode = 'DELETE' THEN
+            RETURN jsonb_build_object('success', false, 'error', 'Remove a delivery on Ingredient Batches and Product Batches.');
+        ELSIF p_mode = 'UPDATE' THEN
+            RETURN whatsfresh.f_copack_correct(v_target_account, v_caller_email, p_pk_val, p_data, p_user);
         END IF;
         RETURN whatsfresh.f_copack_receive(v_target_account, v_caller_email, p_data - 'account_id', p_user);
     END IF;
