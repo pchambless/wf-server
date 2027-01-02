@@ -7,7 +7,8 @@ AS $function$
 -- raises, and the exception block undoes what was written. Called by the page's branch in the shared save function,
 -- which has already set the account from the signed-in caller; the caller is checked again here.
 -- copack_pick: the choice list of the form. Positive = a Purchase Type (first delivery of the product);
--- negative = one of the product's Co-Pack or Resell ingredients (only asked when there are several).
+-- negative = one of the product's Co-Pack or Resell ingredients. Task 1204: the type is picked at the top of the page,
+-- so a choice that no longer fits the product (someone else saved meanwhile) is refused, never ignored.
 DECLARE
   v_product   whatsfresh.entities%ROWTYPE;
   v_shop      whatsfresh.batches%ROWTYPE;
@@ -81,6 +82,15 @@ BEGIN
       JOIN whatsfresh.entity_types t ON t.id = i.entity_type_id AND t.used_for IN ('Co-Pack', 'Resell')
      WHERE r.product_id = v_product.id AND r.deleted_at IS NULL;
 
+    IF v_linked IS NOT NULL AND v_pick > 0 THEN
+      SELECT max(t.name) INTO v_name FROM whatsfresh.entities i JOIN whatsfresh.entity_types t ON t.id = i.entity_type_id WHERE i.id = ANY (v_linked);
+      IF NOT EXISTS (SELECT 1 FROM whatsfresh.entities i WHERE i.id = ANY (v_linked) AND i.entity_type_id = v_pick) THEN
+        RAISE EXCEPTION '% is already received under %. Pick that Purchase Type at the top.', v_product.name, v_name;
+      END IF;
+    ELSIF v_pick < 0 AND NOT (-v_pick = ANY (coalesce(v_linked, '{}'))) THEN
+      RAISE EXCEPTION 'The recipe of % has changed. Pick the product again at the top.', v_product.name;
+    END IF;
+
     IF cardinality(v_linked) = 1 THEN
       v_ingr := v_linked[1];
     ELSIF cardinality(v_linked) > 1 THEN
@@ -92,7 +102,7 @@ BEGIN
       SELECT t.id, t.name, t.used_for INTO v_type FROM whatsfresh.entity_types t
        WHERE t.id = v_pick AND t.account_id = p_account_id AND t.entity_kind = 'Shop'
          AND t.used_for IN ('Co-Pack', 'Resell') AND t.deleted_at IS NULL;
-      IF NOT FOUND THEN RAISE EXCEPTION 'First delivery of %: pick the Purchase Type it belongs to.', v_product.name; END IF;
+      IF NOT FOUND THEN RAISE EXCEPTION 'First delivery of %: pick the Purchase Type at the top of the page.', v_product.name; END IF;
 
       v_name := v_product.name || ' (' || v_type.used_for || ')';
       -- The maker may have set the ingredient up already, under the product's own name.
